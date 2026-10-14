@@ -4,6 +4,7 @@
 # begin: 2014-01-16
 
 from copy import deepcopy
+from dataclasses import dataclass
 import json
 import os
 import re
@@ -14,7 +15,7 @@ from qgis.core import QgsMapSettings, QgsPoint, QgsPointXY, QgsProject
 from .const import ATConst, GEOM_WIDGET_MAX_COUNT, LayerType
 from .mapextent import MapExtent
 from .mapto3d import MapTo3D
-from .build.dem.demprovider import GDALDEMProvider, FlatDEMProvider
+from .build.dem.demprovider import FlatDEMProvider, GDALDEMProvider     # QGISRasterDEMProvider
 from .plugin.pluginmanager import pluginManager
 from ..conf import DEF_SETS, DEBUG_MODE, PLUGIN_VERSION_INT
 from ..utils.basic import createUid, getTemplateConfig, parseFloat
@@ -23,10 +24,15 @@ from ..utils.qgis import getLayersInProject, layerTypeFromMapLayer, settingsFile
 
 
 class BuildOptions:
+    def __getattr__(self, name):
+        return None
 
-    def __init__(self):
-        self.onlyMaterial = False
-        self.allMaterials = False
+
+@dataclass
+class BuildDEMOptions(BuildOptions):
+
+    onlyMaterial: bool = False
+    allMaterials: bool = False
 
 
 class Layer:
@@ -41,7 +47,6 @@ class Layer:
         # internal use
         self.jsLayerId = None
         self.mapLayer = None
-        self.opt = BuildOptions()
 
     def material(self, mtlId):
         for mtl in self.properties.get("materials", []):
@@ -90,16 +95,9 @@ class Layer:
 
     @classmethod
     def fromQgsMapLayer(cls, mapLayer):
-        geomType = layerTypeFromMapLayer(mapLayer)
-        lyr = Layer(mapLayer.id(), mapLayer.name(), geomType, visible=False)
+        layerType = layerTypeFromMapLayer(mapLayer)
+        lyr = Layer(mapLayer.id(), mapLayer.name(), layerType, visible=False)
         lyr.mapLayer = mapLayer
-
-        if geomType == LayerType.POINTCLOUD:
-            url = urlFromPCLayer(mapLayer)
-            if url:
-                lyr.properties["url"] = url
-            else:
-                return None
 
         return lyr
 
@@ -265,20 +263,27 @@ class ExportSettings:
         sp = self.sceneProperties()
         if sp.get("radioButton_FixedExtent", False):
             try:
-                self._baseExtent = MapExtent(QgsPointXY(float(sp.get("lineEdit_CenterX", 0)),
-                                                        float(sp.get("lineEdit_CenterY", 0))),
-                                             float(sp.get("lineEdit_Width", 0)),
-                                             float(sp.get("lineEdit_Height", 0)),
-                                             float(sp.get("lineEdit_Rotation", 0)))
+                self._baseExtent = MapExtent(
+                    QgsPointXY(
+                        float(sp.get("lineEdit_CenterX", 0)),
+                        float(sp.get("lineEdit_CenterY", 0))
+                    ),
+                    float(sp.get("lineEdit_Width", 0)),
+                    float(sp.get("lineEdit_Height", 0))
+                )
             except ValueError:
                 logger.warning("Invalid extent. Check out scene properties.")
 
         elif self.mapSettings:
-            self._baseExtent = MapExtent.fromMapSettings(self.mapSettings, sp.get("checkBox_FixAspectRatio", True))
+            self._baseExtent = MapExtent.fromMapSettings(
+                self.mapSettings,
+                square=sp.get("checkBox_FixAspectRatio", True),
+                ignoreRotation=True
+            )
 
         return self._baseExtent
 
-    def mapTo3d(self):
+    def mapTo3d(self) -> MapTo3D:
         if self._mapTo3d:
             return self._mapTo3d
 
@@ -314,7 +319,7 @@ class ExportSettings:
         return self.data.get("Template", DEF_SETS.TEMPLATE)
 
     def setTemplate(self, filepath):
-        """filepath: relative path from html_templates directory or absolute path to a template html file"""
+        """filepath: relative path from templates directory or absolute path to a template html file"""
         self.set("Template", filepath)
         self._templateConfig = None
 
@@ -408,13 +413,13 @@ class ExportSettings:
 
     # controls
     def controls(self):
-        ctrl = self.data.get(ExportSettings.CONTROLS, {}).get("comboBox_Controls")
+        ctrl = self.data.get(ExportSettings.CONTROLS, {}).get("name")
         if ctrl:
             return ctrl
         return QSettings().value("/Qgis2threejs/lastControls", DEF_SETS.CONTROLS, type=str)
 
     def setControls(self, name):
-        self.set(ExportSettings.CONTROLS, {"comboBox_Controls": name})
+        self.set(ExportSettings.CONTROLS, {"name": name})
 
     # layer
     def layers(self, export_only=False):
@@ -432,10 +437,9 @@ class ExportSettings:
            Adds layer objects newly added to the project and removes layer objects
            deleted from the project. Layer IDs are renumbered."""
 
-        # Additional point cloud layers
-        layers = [lyr for lyr in self.layers() if lyr.layerId.startswith("pc:")]
+        layers = []
 
-        # DEM, vector and point cloud layers in QGIS project
+        # DEM and vector layers in QGIS project
         for mapLayer in getLayersInProject():
             layerType = layerTypeFromMapLayer(mapLayer)
             if layerType is None:
@@ -446,13 +450,6 @@ class ExportSettings:
                 # update layer and layer name
                 layer.mapLayer = mapLayer
                 layer.name = layer.properties.get("lineEdit_Name") or mapLayer.name()
-
-                if layerType == LayerType.POINTCLOUD:
-                    url = urlFromPCLayer(mapLayer)
-                    if url:
-                        layer.properties["url"] = url
-                    else:
-                        continue    # not supported format
             else:
                 layer = Layer.fromQgsMapLayer(mapLayer)
 
@@ -465,6 +462,7 @@ class ExportSettings:
             layer = self.getLayer(layerId)
             if layer is None:
                 layer = Layer(layerId, plugin.providerName(), LayerType.DEM, visible=False)
+
             layers.append(layer)
 
         # Flat plane
@@ -472,8 +470,10 @@ class ExportSettings:
         if layer:
             layer.layerId = "fp:" + createUid()
             layers.append(layer)
+
         elif len(self.layers()):
             layers += [lyr for lyr in self.layers() if lyr.layerId.startswith("fp:")]
+
         else:
             layerId = "fp:" + createUid()
             layer = Layer(layerId, "Flat Plane", LayerType.DEM, visible=False)
@@ -539,6 +539,8 @@ class ExportSettings:
         else:
             layer = QgsProject.instance().mapLayer(id)
             if layer:
+                # if DEBUG_MODE and "copy" in layer.name():
+                #     return QGISRasterDEMProvider(layer, self.crs)
                 return GDALDEMProvider(layer.source(), str(self.crs.toWkt()), source_wkt=str(layer.crs().toWkt()))    # use CRS set to the layer in QGIS
 
         return FlatDEMProvider()
@@ -604,22 +606,31 @@ class ExportSettings:
         if warning_log is None:
             warning_log = logger.warning
 
-        def warn_one_keyframe(trk):
-            warning_log(f'Track "{trk["name"]}" has only one keyframe. At least two keyframes are needed for this track to work.')
+        def warn_insufficient_keyframes(trk):
+            name = trk["name"]
+            warning_log(
+                f"Track '{name}' has fewer than two keyframes. "
+                "At least two keyframes are required for this track to work."
+            )
+
+        def tracks_for(layer_data):
+            return layer_data.get("tracks", layer_data.get("groups", []))  # renamed since v2.9
 
         d = self.data.get(ExportSettings.KEYFRAMES, {})
 
         if layerId is None:
             # camera motion
-            count = 0
             camera = d.get("camera", {})
-            for track in camera.get("tracks", camera.get("groups", [])):     # renamed since v2.9
-                if track["enabled"]:
-                    if len(track["keyframes"]) > 1:
-                        count += 1
-                        yield track
-                    else:
-                        warn_one_keyframe(track)
+            count = 0
+            for track in tracks_for(camera):
+                if not track["enabled"]:
+                    continue
+
+                if len(track["keyframes"]) > 1:
+                    count += 1
+                    yield track
+                else:
+                    warn_insufficient_keyframes(track)
 
             if count > 1:
                 warning_log(f"There are {count} enabled camera motion tracks. They may not work properly due to conflicts.")
@@ -629,35 +640,42 @@ class ExportSettings:
         idsToExport = self.layerIdsToExport()
 
         if layerId is not None:
-            layer = layers.get(layerId)
-            if layer:
-                layers = {layerId: layer}
+            layerData = layers.get(layerId)
+            if layerData:
+                layers = {layerId: layerData}
             else:
                 return
 
-        for layerId, layer in layers.items():
+        for layerId, layerData in layers.items():
             if layerId not in idsToExport:
                 continue
 
-            for track in layer.get("tracks", layer.get("groups", [])):      # renamed since v2.9
+            for track in tracks_for(layerData):
                 if not track["enabled"]:
                     continue
 
+                layer = self.getLayer(layerId)
+                if not layer:
+                    warning_log(f"Layer not found: {layerId}")
+                    continue
+
                 if track["type"] == ATConst.ITEM_TRK_GROWING_LINE:
-                    layer = self.getLayer(layerId)
-                    if layer:
-                        if layer.properties.get("comboBox_ObjectType") in ["Line", "Thick Line"]:
-                            yield track
-                        else:
-                            warning_log(f"Layer '{layer.name}': Growing line animation is available with 'Line' and 'Thick Line'.")
+                    if layer.properties.get("comboBox_ObjectType") in ["Line", "Thick Line"]:
+                        yield track
                     else:
-                        warning_log(f"Layer not found: {layerId}")
+                        warning_log(f"Layer '{layer.name}': Growing line animation is only available for 'Line' and 'Thick Line'.")
+                    continue
 
-                elif len(track["keyframes"]) > 1:
-                    yield track
+                if track["type"] == ATConst.ITEM_TRK_TEXTURE:
+                    if layer.properties.get("radioButton_Pyramid"):
+                        warning_log(f"Layer '{layer.name}': Texture animation is not supported in pyramid tiles mode.")
+                        continue
 
-                else:
-                    warn_one_keyframe(track)
+                if len(track["keyframes"]) == 1:
+                    warn_insufficient_keyframes(track)
+                    continue
+
+                yield track
 
     def animationData(self, layerId=None, export=False, warning_log=None):
         d = self.data.get(ExportSettings.KEYFRAMES, {})
@@ -666,7 +684,6 @@ class ExportSettings:
                 return d.get("layers", {}).get(layerId, {})
             return d
 
-        # for export
         if not d.get("enabled"):
             return {}
 
@@ -822,6 +839,7 @@ def calculateGridSegments(extent, sizeLevel, roughness=0):
     if roughness:
         if width % roughness != 0:
             width = int(width / roughness + 0.9999) * roughness
+
         if height % roughness != 0:
             height = int(height / roughness + 0.9999) * roughness
 
@@ -831,23 +849,8 @@ def calculateGridSegments(extent, sizeLevel, roughness=0):
 def deepcopyExcept(obj, keys_to_remove):
     if isinstance(obj, dict):
         return {k: deepcopyExcept(v, keys_to_remove) if isinstance(v, (dict, list)) else v for k, v in obj.items() if k not in keys_to_remove}
+
     elif isinstance(obj, list):
         return [deepcopyExcept(v, keys_to_remove) if isinstance(v, (dict, list)) else v for v in obj]
+
     return obj
-
-
-def urlFromPCLayer(mapLayer):
-    src = mapLayer.source()
-    if src.startswith("http"):
-        return ""       # not supported yet
-
-    if mapLayer.providerType() == "ept":
-        f = src
-    else:       # assume provider type is pdal
-        f = os.path.join(os.path.split(src)[0],
-                         "ept_" + os.path.splitext(os.path.basename(src))[0],
-                         "ept.json")
-        if not os.path.exists(f):
-            return ""
-
-    return QUrl.fromLocalFile(f).toString()

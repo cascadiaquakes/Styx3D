@@ -8,7 +8,7 @@ import logging
 import sys
 import traceback
 
-from PyQt6.QtCore import Qt, QPointF, QTimer, qDebug
+from PyQt6.QtCore import Qt, QEvent, QObject, QPointF, QTimer, qDebug
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout
 
@@ -20,10 +20,19 @@ from .webengineview import Q3DWebEnginePage, Q3DWebEngineView
 from ..ipc.ipc_const import Command, Event, Request
 from ..ipc.socketclient import SocketClient
 from ...conf import DEBUG_MODE, PLUGIN_NAME
-from ...utils.basic import pluginDir
+from ...utils.basic import pluginIconPath
 
 
 logger = logging.getLogger(PLUGIN_NAME)
+
+
+class WindowActivator(QObject):
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.MouseButtonPress:
+            self.parent().parent().windowHandle().requestActivate()
+
+        return False
 
 
 class WebPage(Q3DWebEnginePage):
@@ -54,17 +63,18 @@ class WebPage(Q3DWebEnginePage):
         self.socketClient.sendEvent(Event.METHOD_INVOKED, params)
 
     def commandReceived(self, method, params, payload):
-        if method == Command.LOAD_DATA:
-            self.sendData(params["data"], viaQueue=params["viaQueue"])
+        match method:
+            case Command.LOAD_DATA:
+                self.sendData(params["data"], viaQueue=params["viaQueue"])
 
-        elif method == Command.REMOVE_LAYER_DATA:
-            self.sendQueue.removeLayer(params["jsLayerId"])
+            case Command.REMOVE_LAYER_DATA:
+                self.sendQueue.removeLayer(params["jsLayerId"])
 
-        elif method == Command.CLEAR_QUEUE:
-            self.sendQueue.clear()
+            case Command.CLEAR_QUEUE:
+                self.sendQueue.clear()
 
-        elif method == Command.RELOAD:
-            self.reload()
+            case Command.RELOAD:
+                self.reload()
 
     def requestReceived(self, id, method, params, payload):
         if method == Request.RUN_SCRIPT:
@@ -75,7 +85,12 @@ class WebPage(Q3DWebEnginePage):
     def javaScriptConsoleMessage(self, level, message, lineNumber, sourceID):
         CML = Q3DWebEnginePage.JavaScriptConsoleMessageLevel
         if level in (CML.WarningMessageLevel, CML.ErrorMessageLevel):
-            self.socketClient.sendEvent(Event.JS_ERROR_WARNING, params={"is_error": bool(level == CML.ErrorMessageLevel)})
+            self.socketClient.sendEvent(Event.JS_ERROR_WARNING, params={
+                "isError": bool(level == CML.ErrorMessageLevel),
+                "message": message,
+                "lineNumber": lineNumber,
+                "sourceID": sourceID
+            })
 
 
 class WebView(Q3DWebEngineView):
@@ -95,19 +110,20 @@ class WebView(Q3DWebEngineView):
 
         self.devToolsClosed.connect(self.notifyDevToolsClosed)
 
-    def setup(self, webViewMode=None, enabledAtStart=True):
-        super().setup(enabledAtStart=enabledAtStart)
+    def setup(self, webViewMode=None):
+        super().setup(webViewMode)
         self.socketClient.connect()
 
+        self.activator = WindowActivator(self)
+        self.focusProxy().installEventFilter(self.activator)
+
     def commandReceived(self, method, params, payload):
-        if method == Command.DEV_TOOLS:
-            self.showDevTools()
+        match method:
+            case Command.DEV_TOOLS:
+                self.showDevTools()
 
-        elif method == Command.GPU_INFO:
-            self.showGPUInfo()
-
-        elif method == Command.CLICK:
-            self.triggerTestClick(QPointF(params["x"], params["y"]))
+            case Command.GPU_INFO:
+                self.showGPUInfo()
 
     def requestReceived(self, id, method, params, payload):
         if method == Request.SIZE:
@@ -147,10 +163,11 @@ class Window(QWidget):
 
         self.webView = WebView(self, serverName)
         self.webView.socketClient.connected.connect(self.connected)
-        self.webView.socketClient.eventReceived.connect(self.eventReceived)
         self.webView.socketClient.commandReceived.connect(self.commandReceived)
-        self.webView.setup()
         layout.addWidget(self.webView)
+
+        self.webView.setup()
+        self.webView.startPreview()
 
     def moveEvent(self, event):
         if self.timer:
@@ -170,14 +187,13 @@ class Window(QWidget):
         if self.embedMode:
             self.webView.socketClient.sendCommand(Command.EMBED_WND, {"winId": int(self.winId())})
 
-    def eventReceived(self, method, params, payload):
-        if method == Event.QUIT:
-            logger.info("Closing...")
-            self.close()
-
     def commandReceived(self, method, params, payload):
         if method == Command.RESIZE:
             self.resize(params["width"], params["height"])
+
+        elif method == Command.QUIT:
+            logger.info("Closing...")
+            self.close()
 
 
 class ConditionalPrefixFilter(logging.Filter):
@@ -231,7 +247,7 @@ def main():
     # os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = "--enable-logging --v=1"
 
     app = QApplication(sys.argv)
-    app.setWindowIcon(QIcon(pluginDir("Qgis2threejs.png")))
+    app.setWindowIcon(QIcon(pluginIconPath()))
 
     window = Window(serverName=args.server, embedMode=not args.floating, pid=args.pid)
     if args.x is not None and args.y is not None and args.width and args.height:

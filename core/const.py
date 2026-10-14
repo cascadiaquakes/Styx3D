@@ -31,29 +31,45 @@ class DEMMtlType:
 
 class ScriptFile:
     """Enum for JavaScript files"""
-    PROJ4 = 1
-    GLTFLOADER = 2
-    COLLADALOADER = 3
-    GLTFEXPORTER = 4
-    POTREE = 5
-    PCLAYER = 6
-    OUTLINE = 7
-    VIEWHELPER = 8
-    MESHLINE = 9
-    TEST = 201
+    GLTFLOADER = 1
+    COLLADALOADER = 2
+    OUTLINE = 4
+    VIEWHELPER = 5
+    BUFGEOMUTILS = 6
+    ORBITCONTROLS = 7
+    MAPCONTROLS = 8
 
-    # relative paths to script files from js directory
-    PATHS = {
-        PROJ4: "lib/proj4js/proj4.js",
-        GLTFLOADER: "lib/threejs/loaders/GLTFLoader.js",
-        COLLADALOADER: "lib/threejs/loaders/ColladaLoader.js",
-        GLTFEXPORTER: "lib/threejs/exporters/GLTFExporter.js",
-        POTREE: "lib/potree-core/potree.min.js",
-        PCLAYER: "pointcloudlayer.js",
-        OUTLINE: "lib/threejs/effects/OutlineEffect.js",
-        VIEWHELPER: "lib/threejs/editor/ViewHelper.js",
-        MESHLINE: "lib/meshline/THREE.MeshLine.js",
-        TEST: "../../tests/gui/test.js"
+    MESHLINE = 10
+    TILES3D = 11
+
+    PROJ4 = 20
+    TWEEN = 22
+
+    TEST = 102
+
+    # type
+    TYPE_NON_MODULE = 0
+    TYPE_CLASS = 1
+    TYPE_NAMESPACE = 2
+
+    THREE_DIR = "three/addons/"
+    FILES = {
+        GLTFLOADER: (THREE_DIR + "loaders/GLTFLoader.js", TYPE_CLASS),
+        COLLADALOADER: (THREE_DIR + "loaders/ColladaLoader.js", TYPE_CLASS),
+        OUTLINE: (THREE_DIR + "effects/OutlineEffect.js", TYPE_CLASS),
+        VIEWHELPER: (THREE_DIR + "helpers/ViewHelper.js", TYPE_CLASS),
+        ORBITCONTROLS: (THREE_DIR + "controls/OrbitControls.js", TYPE_CLASS),
+        MAPCONTROLS: (THREE_DIR + "controls/MapControls.js", TYPE_CLASS),
+
+        BUFGEOMUTILS: (THREE_DIR + "utils/BufferGeometryUtils.js", TYPE_NAMESPACE),
+        MESHLINE: ("lib/meshline/meshline.js", TYPE_NAMESPACE),
+        TILES3D: ("lib/3d-tiles-renderer/3d-tiles-renderer.js", TYPE_NAMESPACE),
+
+        PROJ4: ("lib/proj4js/proj4.js", TYPE_NON_MODULE),
+        TWEEN: ("lib/tweenjs/tween.js", TYPE_NON_MODULE),
+
+        # relative paths to script files from web directory
+        TEST: ("./js/test/utils.js", TYPE_NON_MODULE)
     }
 
 

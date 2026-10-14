@@ -3,19 +3,19 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 from ...utils.basic import noop
+from ..exportsettings import ExportSettings, Layer
 
 
 class LayerBuilderBase:
     """Base class for layer builders that generate layer export data."""
 
-    def __init__(self, layer, settings, imageManager, pathRoot=None, urlRoot=None, progress=None, log=None):
+    def __init__(self, layer: Layer, settings: ExportSettings, imageManager, buildOptions=None, assetDestination=None, progress=None, log=None):
         """
         Args:
             layer: Layer object.
             settings: ExportSettings object.
             imageManager: Image manager used by material builders.
-            pathRoot: Optional filesystem base path for exported assets.
-            urlRoot: Optional URL base for exported assets.
+            assetDestination: Destination info for exporting external assets.
             progress: Callable(current, total, msg) used to report progress.
             log: Callable(message, warning) for logging messages.
         """
@@ -24,20 +24,17 @@ class LayerBuilderBase:
         self.properties = layer.properties
 
         self.imageManager = imageManager
-        self.pathRoot = pathRoot
-        self.urlRoot = urlRoot
+        self.buildOptions = buildOptions
+        self.assetDestination = assetDestination
         self.progress = progress or noop
         self.log = log or noop
 
-    def build(self, build_blocks=False):
+    def build(self, build_contents=False):
         """Generate the export data structure for this layer.
-
-        Subclasses must implement this and return a dictionary
-        that represents the layer's exportable data structure.
         """
         pass
 
-    def buildBlocks(self):
+    def buildContents(self):
         for buildTask in self.buildTasks():
             yield buildTask.build()
 
@@ -58,3 +55,6 @@ class LayerBuilderBase:
             "clickable": self.properties.get("checkBox_Clickable", True),
             "visible": self.properties.get("checkBox_Visible", True) or self.settings.isPreview    # always visible in preview
         }
+
+    def setBuildOptions(self, options):
+        self.buildOptions = options

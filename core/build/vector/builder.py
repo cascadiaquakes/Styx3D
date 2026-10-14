@@ -9,11 +9,13 @@ from qgis.core import QgsCoordinateTransform, QgsFeatureRequest
 from .feature_block_builder import FeatureBlockBuilder
 from .layer import VectorLayer
 from .object import ObjectType
+from ..exceptions import BuilderError
 from ..layerbuilderbase import LayerBuilderBase
-from ..datamanager import MaterialManager, ModelManager
+from ..datamanager.material import MaterialManager
+from ..datamanager.model import ModelManager
 from ...const import LayerType
 from ...geometry import VectorGeometry
-from ....conf import DEF_SETS, FEATURES_PER_BLOCK, DEBUG_MODE
+from ....conf import DEF_SETS, FEATURES_PER_BLOCK
 from ....utils.js import css_color, int_color
 from ....utils.logging import logger
 
@@ -31,9 +33,9 @@ class VectorLayerBuilder(LayerBuilderBase):
         LayerType.POLYGON: "polygon"
     }
 
-    def __init__(self, layer, settings, imageManager, pathRoot=None, urlRoot=None, progress=None, log=None):
+    def __init__(self, layer, settings, imageManager, buildOptions=None, assetDestination=None, progress=None, log=None):
         """See `LayerBuilderBase.__init__()` for argument details."""
-        super().__init__(layer, settings, imageManager, pathRoot, urlRoot, progress, log)
+        super().__init__(layer, settings, imageManager, buildOptions, assetDestination, progress, log)
 
         self.materialManager = MaterialManager(imageManager, settings.materialType())
         self.modelManager = ModelManager(settings)
@@ -44,7 +46,7 @@ class VectorLayerBuilder(LayerBuilderBase):
         if self.vlayer.ot:
             self.log(f"Object type is {self.vlayer.ot.name}.")
         else:
-            logger.error("Object type not found")
+            raise BuilderError("Object type not found")
 
         self.features = []
 
@@ -53,14 +55,13 @@ class VectorLayerBuilder(LayerBuilderBase):
                              and self.vlayer.isHeightRelativeToDEM()
                              and self.settings.isPreview)
 
-    def build(self, build_blocks=False):
-        """Generate the export data structure for this vector layer.
+    def build(self, build_contents=False):
+        """Generate the export data for this vector layer.
 
         Args:
-            build_blocks (bool): If True, construct and return feature blocks under `data['body']['blocks']`.
+            build_contents (bool): If True, construct and return feature blocks.
 
-        Returns:
-            dict: Layer export data.
+        @returns {VectorLayerData}
         """
         if self.layer.mapLayer is None or self.vlayer.ot is None:
             return
@@ -73,7 +74,7 @@ class VectorLayerBuilder(LayerBuilderBase):
         request = QgsFeatureRequest()
         if p.get("radioButton_IntersectingFeatures", False):
             request.setFilterRect(vlayer.transform.transformBoundingBox(be.boundingBox(),
-                                                                        QgsCoordinateTransform.ReverseTransform))
+                                                                        QgsCoordinateTransform.TransformDirection.Reverse))
 
             # geometry for clipping
             if p.get("checkBox_Clip") and self._objTypeClass != ObjectType.Polygon:
@@ -87,20 +88,28 @@ class VectorLayerBuilder(LayerBuilderBase):
                 feat.model = vlayer.ot.model(feat)
                 self.features.append(feat)
 
-            data["models"] = self.modelManager.build(self.pathRoot is not None,
+            data["models"] = self.modelManager.build(bool(self.assetDestination is not None),
                                                      base64=self.settings.requiresJsonSerializable)
 
-            self.log("This layer references 3D model files. If associated files exist, please copy them to the data directory.", warning=True)
+            if not self.settings.isPreview:
+                self.log(
+                    "This layer references 3D model files. "
+                    "Please copy associated files to the data directory for local 3D model files. "
+                    "Remote 3D model files may not be displayed due to CORS restrictions.",
+                    warning=True
+                )
         else:
             for feat in vlayer.features(request):
                 feat.material = vlayer.ot.material(feat)
                 self.features.append(feat)
 
-            data["materials"] = self.materialManager.buildAll(self.pathRoot, self.urlRoot,
-                                                              base64=self.settings.requiresJsonSerializable)
+            data["materials"] = self.materialManager.buildAll(
+                self.assetDestination,
+                base64=self.settings.requiresJsonSerializable
+            )
 
-        if build_blocks:
-            data["blocks"] = list(self.buildBlocks())
+        if build_contents:
+            data["contents"] = list(self.buildContents())
 
         d = {
             "type": "layer",
@@ -109,12 +118,11 @@ class VectorLayerBuilder(LayerBuilderBase):
             "body": data
         }
 
-        if DEBUG_MODE:
-            d["PROPERTIES"] = p
+        # d["PROPERTIES"] = p
 
         return d
 
-    def buildBlocks(self):
+    def buildContents(self):
         nb = nf = 0
         for buildTask in self.buildTasks():
             b = buildTask.build()
@@ -136,17 +144,15 @@ class VectorLayerBuilder(LayerBuilderBase):
         return math.ceil(len(self.features) / FEATURES_PER_BLOCK)
 
     def layerProperties(self):
-        """Return layer properties such as layer type and object type.
-
-        When attributes or labels are enabled, the corresponding configuration
-        is also included.
+        """
+        @returns {VectorLayerProperties}
         """
         p = LayerBuilderBase.layerProperties(self)
         p["type"] = self.type2str.get(self.layer.type)
         p["objType"] = self.vlayer.ot.name
 
         if self.vlayer.writeAttrs:
-            p["propertyNames"] = self.vlayer.fieldNames
+            p["fieldNames"] = self.vlayer.fieldNames
 
         if self.vlayer.hasLabel:
             label = {
@@ -203,12 +209,16 @@ class VectorLayerBuilder(LayerBuilderBase):
 
                 # prepare a grid geometry
                 grid = demProvider.readAsGridGeometry(dem_seg.width() + 1, dem_seg.height() + 1, self.settings.baseExtent())
+                z_func = lambda x, y: grid.valueOnSurface(x, y) or 0
 
             else:
                 z_func = demProvider.readValue      # readValue(x, y)
 
-        builder = FeatureBlockBuilder(self.settings, self.vlayer, self.layer.jsLayerId, self.pathRoot, self.urlRoot,
-                                      useZM, z_func, grid)
+        builder = FeatureBlockBuilder(
+            self.settings, self.vlayer, self.layer.jsLayerId,
+            self.assetDestination,
+            useZM, z_func, grid
+        )
 
         feats = []
         bIndex = startFIdx = 0

@@ -8,7 +8,7 @@ from qgis.PyQt.QtWidgets import QLabel, QPushButton, QStackedWidget, QVBoxLayout
 
 from .const import PreviewState
 from .utils import logger
-from ...utils.basic import pluginDir
+from ...utils.basic import pluginIconPath
 
 
 class WebViewContainer(QStackedWidget):
@@ -24,29 +24,27 @@ class WebViewContainer(QStackedWidget):
 
     def setWebView(self, webView):
         # webView: Q3DWebEngineView (INPROCESS) or Q3DWebViewProxy (EMBEDDED)
-        assert self.count() == 1
+        if self.count() != 1:
+            raise AssertionError("Web view container has an unexpected number of widgets.")
 
         if isinstance(webView, QWidget):
             # INPROCESS
             self.addWidget(webView)
-        else:
-            # EMBEDDED
-            self.previewStateWidget.buttonRestart.clicked.connect(webView.startPreview)
 
         self.webView = webView
 
-    def previewStateChanged(self, state):
-        logger.debug(f"previewStateChanged: {state}")
+    def setPreviewState(self, state):
         if state == PreviewState.Active:
             self.showPreview()
         else:
             self.showPreviewState(state)
 
             if state == PreviewState.Disabled:
-                self.removeEmbeddedWnd()
+                self.releaseEmbeddedWnd()
 
     def showPreview(self):
-        assert self.count() == 2
+        if self.count() != 2:
+            raise AssertionError("Web view container has an unexpected number of widgets.")
 
         self.setCurrentIndex(1)
 
@@ -70,9 +68,9 @@ class WebViewContainer(QStackedWidget):
 
         logger.debug(f"External window ({winId}) embedded.")
 
-        self.previewStateChanged(PreviewState.Active)
+        self.showPreview()
 
-    def removeEmbeddedWnd(self):
+    def releaseEmbeddedWnd(self):
         if self.embeddedWnd:
             self.embeddedWnd.hide()
             self.embeddedWnd.setParent(None)
@@ -98,7 +96,7 @@ class PreviewStateWidget(QWidget):
         self.buttonRestart.hide()
 
         self.icon = QLabel(self)
-        self.icon.setPixmap(QPixmap(pluginDir("Qgis2threejs.png")))
+        self.icon.setPixmap(QPixmap(pluginIconPath()))
         self.icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.icon.setDisabled(True)
         self.icon.hide()
@@ -132,19 +130,20 @@ class PreviewStateWidget(QWidget):
 
         msg1 = msg2 = ""
         bgcolor = None
-        if state == PreviewState.Loading:
-            msg1 = "PREPARING PREVIEW"
-            bgcolor = Qt.GlobalColor.white
+        match state:
+            case PreviewState.Loading:
+                msg1 = "PREPARING PREVIEW"
+                bgcolor = Qt.GlobalColor.white
 
-            self.dots = 0
-            self.timer.start()
+                self.dots = 0
+                self.timer.start()
 
-        elif state == PreviewState.Error:
-            msg1 = "PREVIEW STOPPED UNEXPECTEDLY.\nTHE CONNECTION WAS LOST."
-            self.buttonRestart.show()
+            case PreviewState.Error:
+                msg1 = "PREVIEW STOPPED UNEXPECTEDLY.\nTHE CONNECTION WAS LOST."
+                self.buttonRestart.show()
 
-        elif state == PreviewState.Disabled:
-            self.icon.show()
+            case PreviewState.Disabled:
+                self.icon.show()
 
         if bgcolor is None:
             bgcolor = self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button)

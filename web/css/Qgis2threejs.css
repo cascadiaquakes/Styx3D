@@ -17,7 +17,6 @@ body {
 }
 
 #view.sky {
-  background: -webkit-gradient(linear, left top, left bottom, from(#98c8f6), color-stop(0.4, #cbebff), to(#f0f9ff));
   background: linear-gradient(to bottom, #98c8f6 0%,#cbebff 40%,#f0f9ff 100%);
 }
 
@@ -264,13 +263,13 @@ body {
   background-color: #eee;
 }
 
-/* pageinfo */
-#pageinfo {
+/* help */
+#help {
   font-size: small;
   display: none;
 }
 
-#pageinfo > h1 {
+#help h1 {
   background-color: gray;
   color: white;
   font-size: small;
@@ -284,7 +283,7 @@ body {
   width: 98%;
 }
 
-#usage, #about {
+#usage table, #about {
   margin-left: 5px;
 }
 
@@ -371,28 +370,6 @@ table.measure tr > td:nth-child(2) {
   margin: 0px 5px 0px;
   padding: 5px 10px 5px;
   cursor: pointer;
-}
-
-/* widgets */
-#northarrow {
-  position: absolute;
-  left: 12px;
-  bottom: 16px;
-  width: 80px;
-  height: 80px;
-  z-index: 1000;
-  pointer-events: none;
-  display: none;
-}
-
-#navigation {
-  position: absolute;
-  right: 0px;
-  bottom: 0px;
-  width: 128px;
-  height: 128px;
-  z-index: 1000;
-  display: none;
 }
 
 /* animation */

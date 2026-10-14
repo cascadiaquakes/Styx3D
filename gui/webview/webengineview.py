@@ -7,7 +7,7 @@ import os
 import logging
 
 # This module may be used in an external process rather than within the QGIS process.
-from PyQt6.QtCore import Qt, QEvent, QUrl
+from PyQt6.QtCore import Qt, QEvent, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QMouseEvent
 from PyQt6.QtWidgets import QApplication, QDialog, QVBoxLayout, QWidget
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
@@ -18,7 +18,6 @@ from .conf import DEBUG_MODE
 from .const import PreviewState
 from .utils import logger, web_logger
 from .webviewcommon import Q3DWebPageCommon, Q3DWebViewCommon
-from ...utils.basic import pluginDir
 
 
 _original_chromium_flags = None
@@ -66,19 +65,12 @@ class Q3DWebEnginePage(Q3DWebPageCommon, QWebEnginePage):
         self.channel.registerObject("bridge", self.bridge)
         self.setWebChannel(self.channel)
 
-        # security setting for billboard, model file and point cloud layer
+        # security setting for billboard and model file
         self.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
-
-    def setup(self):
-        Q3DWebPageCommon.setup(self)
-
-        url = pluginDir("web/viewer/webengine.html").replace("\\", "/")
-        self.myUrl = QUrl.fromLocalFile(url)
-        self.reload()
 
     def reload(self):
         self.showStatusMessage("Initializing preview...")
-        self.setUrl(self.myUrl)
+        Q3DWebPageCommon.reload(self)
 
     def sendData(self, data, viaQueue=False):
         if viaQueue:
@@ -90,7 +82,7 @@ class Q3DWebEnginePage(Q3DWebPageCommon, QWebEnginePage):
     def javaScriptConsoleMessage(self, level, message, lineNumber, sourceID):
         CML = QWebEnginePage.JavaScriptConsoleMessageLevel
         if level in (CML.WarningMessageLevel, CML.ErrorMessageLevel):
-            self.jsErrorWarning.emit(bool(level == CML.ErrorMessageLevel))
+            self.jsErrorWarning.emit(bool(level == CML.ErrorMessageLevel), message, lineNumber, sourceID)
 
         if DEBUG_MODE:
             logging_level = {
@@ -113,6 +105,8 @@ class Q3DWebEnginePage(Q3DWebPageCommon, QWebEnginePage):
 
 
 class Q3DWebEngineView(Q3DWebViewCommon, QWebEngineView):
+
+    previewStateChanged = pyqtSignal(int)       # PreviewState
 
     WebPageClass = Q3DWebEnginePage
 
@@ -139,11 +133,12 @@ class Q3DWebEngineView(Q3DWebViewCommon, QWebEngineView):
         self.fileDropped.emit(event.mimeData().urls())
         event.acceptProposedAction()
 
-    def setPreviewEnabled(self, enabled):
-        if enabled:
-            self._page.reload()
-        else:
-            self.runScript("setPreviewEnabled(false)")
+    def startPreview(self):
+        self.previewStateChanged.emit(PreviewState.Loading)
+        self._page.reload()
+
+    def stopPreview(self):
+        self.previewStateChanged.emit(PreviewState.Disabled)
 
     def showDevTools(self):
         if self._page.devToolsPage():
@@ -165,14 +160,3 @@ class Q3DWebEngineView(Q3DWebViewCommon, QWebEngineView):
 
         dlg.setLayout(v)
         dlg.show()
-
-    def showGPUInfo(self):
-        self.load(QUrl("chrome://gpu"))
-
-    def triggerTestClick(self, pos):
-        w = self.findChild(QWidget)
-        press = QMouseEvent(QEvent.Type.MouseButtonPress, pos, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
-        release = QMouseEvent(QEvent.Type.MouseButtonRelease, pos, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
-
-        QApplication.postEvent(w, press)
-        QApplication.postEvent(w, release)

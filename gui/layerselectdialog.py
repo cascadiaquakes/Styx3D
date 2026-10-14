@@ -4,10 +4,11 @@
 # begin: 2015-04-22
 
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QLabel, QVBoxLayout
-from qgis.core import Qgis, QgsLayerTreeModel, QgsMapLayerProxyModel, QgsProject
+from qgis.core import Qgis, QgsLayerTreeModel, QgsProject
 from qgis.gui import QgsMapLayerComboBox
 
 from .ui.layerselectdialog import Ui_LayerSelectDialog
+from ..core.mapextent import MapExtent
 
 
 class LayerSelectDialog(QDialog):
@@ -31,7 +32,7 @@ class LayerSelectDialog(QDialog):
             layer.setItemVisibilityChecked(layer.layerId() in ids)
 
         self.model = QgsLayerTreeModel(self.root)
-        self.model.setFlags(QgsLayerTreeModel.AllowNodeChangeVisibility)
+        self.model.setFlags(QgsLayerTreeModel.Flag.AllowNodeChangeVisibility)
         self.ui.treeView.setModel(self.model)
 
     def setMapSettings(self, mapSettings):
@@ -63,8 +64,9 @@ class LayerSelectDialog(QDialog):
 
             c.setCanvasColor(s.backgroundColor())
             c.setDestinationCrs(s.destinationCrs())
-            c.setRotation(s.rotation())
-            c.setExtent(s.extent())
+
+            extent = MapExtent.fromMapSettings(s, square=True, ignoreRotation=True)
+            c.setExtent(extent.unrotatedRect())
 
             self.canvasReady = True
 

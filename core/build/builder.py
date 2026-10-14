@@ -10,11 +10,11 @@ from qgis.core import QgsApplication
 from qgis.PyQt.QtCore import QObject, pyqtSignal, pyqtSlot
 
 from ..const import LayerType
-from ..exportsettings import ExportSettings, Layer
-from .datamanager import ImageManager
+from ..exportsettings import BuildDEMOptions, ExportSettings, Layer
+from .exceptions import BuilderError
+from .datamanager.image import ImageManager
 from .dem.builder import DEMLayerBuilder
 from .vector.builder import VectorLayerBuilder
-from .pointcloud.builder import PointCloudLayerBuilder
 from ...utils.basic import noop
 from ...utils.js import int_color
 from ...utils.logging import logger
@@ -24,8 +24,7 @@ LayerBuilderFactory = {
     LayerType.DEM: DEMLayerBuilder,
     LayerType.POINT: VectorLayerBuilder,
     LayerType.LINESTRING: VectorLayerBuilder,
-    LayerType.POLYGON: VectorLayerBuilder,
-    LayerType.POINTCLOUD: PointCloudLayerBuilder
+    LayerType.POLYGON: VectorLayerBuilder
 }
 
 
@@ -34,7 +33,8 @@ class ThreeJSBuilder(QObject):
     # signals - builder to controller interface
     dataReady = pyqtSignal(dict)
     taskCompleted = pyqtSignal()
-    taskFailed = pyqtSignal(str, str)                 # target ("scene" or layer name), traceback_str
+    taskFailed = pyqtSignal(str, str)                 # target ("scene" or layer name), traceback or message
+    taskWarning = pyqtSignal(str, str)                # target ("scene" or layer name), message
     taskAborted = pyqtSignal()
     progressUpdated = pyqtSignal(int, int, str)       # current, total, msg
 
@@ -79,6 +79,7 @@ class ThreeJSBuilder(QObject):
     @pyqtSlot()
     def quit(self):
         # break circular references
+        self.log = noop
         self.progress = noop
 
         # move to the main thread
@@ -88,48 +89,68 @@ class ThreeJSBuilder(QObject):
     @pyqtSlot(ExportSettings)
     def buildSceneSlot(self, settings):
         self.aborted = False
-        self.progress(0, msg="Building scene...")
 
         try:
             data = self.buildScene(settings)
+            if data:
+                self.dataReady.emit(data)
+
+        except BuilderError as e:
+            self.taskFailed.emit("scene", str(e))
 
         except Exception as _:
             self.taskFailed.emit("scene", traceback.format_exc())
-            return
 
-        if data:
-            self.dataReady.emit(data)
+        else:
+            self.taskCompleted.emit()
 
-        self.taskCompleted.emit()
-
-    @pyqtSlot(Layer, ExportSettings)
-    def buildLayerSlot(self, layer, settings):
+    @pyqtSlot(Layer, object, ExportSettings)
+    def buildLayerSlot(self, layer, buildOptions: BuildDEMOptions | None, settings):
         self.aborted = False
-        self.progress(0, msg=f"Building {layer.name} layer...")
 
         try:
-            layerBuilder = self._layerBuilder(layer, settings, progress=self.progress)
+            layerBuilder = self._layerBuilder(layer, settings, buildOptions, self.progress)
+
             data = layerBuilder.build()
             if data:
                 self.dataReady.emit(data)
 
-            for buildTask in layerBuilder.buildTasks():
-                logger.debug("Building a block.")
+                for buildTask in layerBuilder.buildTasks():
+                    if self.aborted:
+                        self.taskAborted.emit()
+                        return
 
-                if self.aborted:
-                    self.taskAborted.emit()
-                    return
+                    data = buildTask.build()
+                    if data:
+                        data["progress"] = self.currentProgress
+                        self.dataReady.emit(data)
 
-                data = buildTask.build()
-                if data:
-                    data["progress"] = self.currentProgress
-                    self.dataReady.emit(data)
+        except BuilderError as e:
+            self.taskFailed.emit(layer.name, str(e))
 
         except Exception as _:
             self.taskFailed.emit(layer.name, traceback.format_exc())
-            return
 
-        self.taskCompleted.emit()
+        else:
+            self.taskCompleted.emit()
+
+    @pyqtSlot(str, Layer, int, int, int, bool, ExportSettings)
+    def buildTileSlot(self, url, layer, level, x, y, onlyMaterial, settings):
+        try:
+            builder = self._layerBuilder(layer, settings)
+
+            data = builder.buildTile(url, level, x, y, onlyMaterial)
+            if data:
+                self.dataReady.emit(data)
+
+        except BuilderError as e:
+            self.taskFailed.emit(layer.name, str(e))
+
+        except Exception as _:
+            self.taskFailed.emit(layer.name, traceback.format_exc())
+
+        else:
+            self.taskCompleted.emit()
 
     def buildScene(self, settings):
         be = settings.baseExtent()
@@ -140,8 +161,7 @@ class ThreeJSBuilder(QObject):
                 "cx": be.center().x(),
                 "cy": be.center().y(),
                 "width": be.width(),
-                "height": be.height(),
-                "rotation": be.rotation()
+                "height": be.height()
             },
             "origin": {
                 "x": mapTo3d.origin.x(),
@@ -165,14 +185,20 @@ class ThreeJSBuilder(QObject):
             crs = settings.crs
             p["proj"] = crs.toProj()
 
-        self.log("Z scale: {}".format(mapTo3d.zScale))
+        self.log(f"[scene] Z scale: {mapTo3d.zScale}")
 
-        obj = {
+        return {
             "type": "scene",
             "properties": p
         }
-        return obj
 
-    def _layerBuilder(self, layer, settings, progress=None):
+    def _layerBuilder(self, layer, settings, buildOptions=None, progress=None):
         imageManager = ImageManager(settings.mapSettings)
-        return LayerBuilderFactory.get(layer.type, VectorLayerBuilder)(layer, settings, imageManager, progress=progress)
+
+        def log(msg, warning=False):
+            if warning:
+                self.taskWarning.emit(layer.name, msg)
+
+            self.log(f"[{layer.name}] {msg}", warning)
+
+        return LayerBuilderFactory.get(layer.type, VectorLayerBuilder)(layer, settings, imageManager, buildOptions, progress=progress, log=log)

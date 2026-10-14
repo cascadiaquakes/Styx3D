@@ -50,7 +50,6 @@
       <string>Add Layer</string>
      </property>
      <addaction name="actionAddPlane"/>
-     <addaction name="actionAddPointCloudLayer"/>
     </widget>
     <addaction name="actionSceneSettings"/>
     <addaction name="menuLayer"/>
@@ -82,6 +81,7 @@
      <addaction name="actionSaveAsImage"/>
      <addaction name="separator"/>
      <addaction name="actionSaveAsGLTF"/>
+     <addaction name="actionSaveAsJSON"/>
     </widget>
     <widget class="QMenu" name="menuExport_Settings">
      <property name="title">
@@ -137,7 +137,15 @@
      <addaction name="actionNorthArrow"/>
      <addaction name="actionHeaderFooterLabel"/>
     </widget>
+    <widget class="QMenu" name="menuControls">
+     <property name="title">
+      <string>Controls</string>
+     </property>
+     <addaction name="actionMapControls"/>
+     <addaction name="actionOrbitControls"/>
+    </widget>
     <addaction name="menuCamera"/>
+    <addaction name="menuControls"/>
     <addaction name="menuWidgets"/>
     <addaction name="separator"/>
     <addaction name="actionResetCameraPosition"/>
@@ -198,14 +206,6 @@
    </attribute>
    <widget class="AnimationPanel" name="animationPanel"/>
   </widget>
-  <action name="actionSaveAsSTL">
-   <property name="enabled">
-    <bool>false</bool>
-   </property>
-   <property name="text">
-    <string>STL (.stl)</string>
-   </property>
-  </action>
   <action name="actionSceneSettings">
    <property name="text">
     <string>Scene Settings...</string>
@@ -233,9 +233,6 @@
   <action name="actionReload">
    <property name="text">
     <string>Reload</string>
-   </property>
-   <property name="shortcut">
-    <string>F5</string>
    </property>
   </action>
   <action name="actionAlwaysOnTop">
@@ -268,20 +265,6 @@
    </property>
    <property name="shortcut">
     <string>Shift+R</string>
-   </property>
-  </action>
-  <action name="actionLayer_Panel">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="checked">
-    <bool>true</bool>
-   </property>
-   <property name="enabled">
-    <bool>false</bool>
-   </property>
-   <property name="text">
-    <string>Layer Panel</string>
    </property>
   </action>
   <action name="actionClose">
@@ -326,14 +309,6 @@
     <string>Display this plugin version.</string>
    </property>
   </action>
-  <action name="actionSaveAsOBJ">
-   <property name="enabled">
-    <bool>false</bool>
-   </property>
-   <property name="text">
-    <string>Wavefront (.obj)</string>
-   </property>
-  </action>
   <action name="actionSaveAsGLTF">
    <property name="text">
     <string>glTF (.gltf, .glb)...</string>
@@ -364,11 +339,6 @@
     <string>Load...</string>
    </property>
   </action>
-  <action name="actionAddPointCloudLayer">
-   <property name="text">
-    <string>Add Point Cloud Layer...</string>
-   </property>
-  </action>
   <action name="actionNavigationWidget">
    <property name="checkable">
     <bool>true</bool>
@@ -394,13 +364,34 @@
    <property name="text">
     <string>Developer Tools</string>
    </property>
-   <property name="shortcut">
-    <string>Ctrl+Shift+I</string>
-   </property>
   </action>
   <action name="actionGraphicsInfo">
    <property name="text">
     <string>Graphics Info</string>
+   </property>
+  </action>
+  <action name="actionSaveAsJSON">
+   <property name="text">
+    <string>three.js JSON (.json)...</string>
+   </property>
+  </action>
+  <action name="actionMapControls">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>MapControls</string>
+   </property>
+  </action>
+  <action name="actionOrbitControls">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>OrbitControls</string>
    </property>
   </action>
  </widget>

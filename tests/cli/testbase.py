@@ -2,30 +2,33 @@
 # (C) 2026 Minoru Akagi
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+from ... import conf
+conf.IS_TESTING = True
+
 from osgeo import gdal
 gdal.UseExceptions()
 
-from qgis.PyQt.QtCore import QSize, QUrl
+from qgis.PyQt.QtCore import QSize
 from qgis.PyQt.QtGui import QImage
 from qgis.testing import unittest
 
 from .utils import start_app, stop_app, loadProject
-from ..utils import expectedDataPath, initOutputDir, outputPath
-from ..webpage_check import WebPageCapturer, WebPageErrorChecker
+from ..utils import assertValidData, dataPath, expectedDataPath, initOutputDir, outputPath
+from ..inspector.client import InspectorClient
+from ...core.exportsettings import ExportSettings
 from ...core.export.export import ThreeJSExporter
 from ...utils.gui import openFile
 
 
-MANUAL_PAGE_CHECK = True
 MANUAL_IMAGE_CHECK = True
-
 OUT_WIDTH, OUT_HEIGHT = (1024, 768)
 
 
 class CLITestBase(unittest.TestCase):
 
-    PROJ_FILE = "testproject1/testproject1.qgs"
-    SETTING_FILE = "testproject1/scene1.qto3settings"
+    PROJ_FILE = None
+    SETTING_FILE = None
+    LAYER_ID = None
 
     @classmethod
     def setUpClass(cls):
@@ -44,8 +47,32 @@ class CLITestBase(unittest.TestCase):
     def outputPath(cls, *subdirs):
         return outputPath(cls.__name__[4:], *subdirs)
 
+    def loadProject(self, filepath=None):
+        if filepath is None:
+            filepath = self.PROJ_FILE
+
+        self.assertIsNotNone(filepath)
+
+        mapSettings = loadProject(dataPath(filepath))
+        self.assertIsNotNone(mapSettings)
+        return mapSettings
+
+    def loadSettings(self, filepath=None, mapSettings=None):
+        if filepath is None:
+            filepath = self.SETTING_FILE
+
+        self.assertIsNotNone(filepath)
+
+        settings = ExportSettings()
+        success = settings.loadSettingsFromFile(dataPath(filepath))
+        self.assertTrue(success)
+
+        if mapSettings:
+            settings.setMapSettings(mapSettings)
+        return settings
+
     def export_webpage(self, project_path, settings_path, out_path, local_mode=False, template=None):
-        mapSettings = loadProject(project_path)
+        mapSettings = self.loadProject(project_path)
 
         exporter = ThreeJSExporter()
         exporter.loadSettings(settings_path)
@@ -59,12 +86,16 @@ class CLITestBase(unittest.TestCase):
     def check_webpage(self, filename):
         """check JavaScript errors and warnings in exported web page"""
 
-        url = QUrl.fromLocalFile(self.outputPath(filename))
-        checker = WebPageErrorChecker(url)
-        result = checker.check()
+        checker = InspectorClient(self.outputPath(filename))
+        self.addCleanup(checker.close)
 
-        if MANUAL_PAGE_CHECK:
-            openFile(self.outputPath(filename))
+        self.assertTrue(checker.waitForLoad(), f"Failed to load {filename}")
+        checker.waitForSceneLoadFinished()
+        checker.renderScene()
+
+        result = checker.checkResult()
+
+        checker.waitIfAutoExitCancelled()
 
         self.assertFalse(result.errors, f"JavaScript errors found in {filename}")
         self.assertFalse(result.warnings, f"JavaScript warnings found in {filename}")
@@ -74,17 +105,16 @@ class CLITestBase(unittest.TestCase):
     def check_webpage_capture(self, filename):
         """render exported web page and check page capture"""
 
-        url = QUrl.fromLocalFile(self.outputPath(filename))
-        # url = QUrl(url.toString() + "#cx=-20&cy=34&cz=16&tx=-2&ty=-8&tz=0")
-
+        html_path = self.outputPath(filename)
         filename = filename.replace(".html", "_capture.png")
         image_path = self.outputPath(filename)
 
-        wpc = WebPageCapturer(url, QSize(OUT_WIDTH, OUT_HEIGHT))
-        # wpc.runScript('document.getElementById("progress").style.display = "none";')  # hide progress bar
-        wpc.waitForSceneLoadFinished()
-        wpc.renderScene()
-        wpc.captureToFile(image_path)
+        checker = InspectorClient(html_path, size=QSize(OUT_WIDTH, OUT_HEIGHT))
+        self.addCleanup(checker.close)
+        self.assertTrue(checker.waitForLoad(), f"Failed to load {filename}")
+        checker.waitForSceneLoadFinished()
+        checker.renderScene()
+        checker.captureToFile(image_path)
 
         image = QImage(image_path)
         self.assertEqual(image.size(), QSize(OUT_WIDTH, OUT_HEIGHT), "captured image size is incorrect")
@@ -96,4 +126,7 @@ class CLITestBase(unittest.TestCase):
             # TODO: Visual Regression Testing and SSIM comparison
             self.assertEqual(image, QImage(expectedDataPath(filename)), "captured image is different from expected.")
 
-        return wpc
+        return checker
+
+    def assertValidData(self, data, type_name=None, convert_tuples=False, schema_filename="app.json"):
+        assertValidData(data, type_name, convert_tuples, schema_filename)

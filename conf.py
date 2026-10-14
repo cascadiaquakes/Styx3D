@@ -5,11 +5,14 @@
 
 # general
 PLUGIN_NAME = "Qgis2threejs"
-PLUGIN_VERSION = "3.0"
-PLUGIN_VERSION_INT = 30000
+PLUGIN_VERSION = "3.3"
+PLUGIN_VERSION_INT = 30300
 
 # web engine view
 WEBENGINE_INPROCESS_WEBGL_AVAILABLE = False
+
+# dem layer
+GRID_DEM_OUTPUT_MODE = "grid"       # "grid" or "mesh"
 
 # vector layer
 FEATURES_PER_BLOCK = 500    # max number of features in a data block
@@ -22,13 +25,10 @@ P_OPEN_DIRECTORY = True
 
 # debugging and testing
 DEBUG_MODE = 0
+# 1: console logging; 2: schema validation; 3: file logging
 
-# DEBUG_MODE values:
-#  0: No debug output
-#  1: Output debug information to log panel and/or JS console
-#  2: Same as 1, plus write debug information to log files
-
-TESTING = False
+ENABLE_TESTING = bool(DEBUG_MODE)       # or True
+IS_TESTING = False                      # logger configuration
 
 # help
 HELP_URL_BASE = "https://minorua.github.io/Qgis2threejs/help/"
@@ -43,13 +43,11 @@ class DEF_SETS:
     Z_EXAGGERATION = 1.0
     Z_SHIFT = 0
 
-    CONTROLS = "OrbitControls.js"    # last selected one has priority
+    CONTROLS = "Map"    # last selected one has priority
 
     # dem
-    SIDE_COLOR = "#ccbbaa"
-    EDGE_COLOR = "#000000"
-    WIREFRAME_COLOR = "#000000"
     TEXTURE_SIZE = 1024
+    SIDE_COLOR = "#ccbbaa"
     Z_BOTTOM = 0
 
     # vector

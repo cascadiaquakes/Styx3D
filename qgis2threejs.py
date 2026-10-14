@@ -7,7 +7,6 @@ import os
 
 from qgis.PyQt.QtCore import QSettings
 from qgis.PyQt.QtWidgets import QAction, QActionGroup
-from qgis.PyQt.QtGui import QIcon
 from qgis.core import QgsApplication, QgsProject
 
 from .utils.logging import configureLoggers
@@ -19,7 +18,7 @@ from .core.processing.procprovider import Qgis2threejsProvider
 from .gui.webview.const import WebViewType, WebViewMode
 from .gui.webview.webview import WEBENGINE_AVAILABLE
 from .gui.window import Q3DWindow
-from .utils.basic import pluginDir
+from .utils.gui import pluginIcon
 from .utils.file import removeTemporaryOutputDir
 from .utils.logging import logger
 from .utils.qgis import settingsFilePath
@@ -40,7 +39,7 @@ class Qgis2threejs:
 
     def initGui(self):
         # add a toolbar button
-        icon = QIcon(pluginDir("Qgis2threejs.png"))
+        icon = pluginIcon()
         title = "Qgis2threejs Exporter"
         wnd = self.iface.mainWindow()
         objName = "Qgis2threejsExporter"
@@ -62,13 +61,13 @@ class Qgis2threejs:
                 action.triggered.connect(lambda c, a=action: self.openExporterInProc(a))
 
             if os.name == "nt":
-                action = QAction(icon, title + " (Embedded External)", self.actionGroup)
+                action = QAction(icon, title, self.actionGroup)
                 action.setObjectName(objName + "Emb")
                 action.triggered.connect(lambda c, a=action: self.openExporterEmbedded(a))
 
-            action = QAction(icon, title + " (Separate External)", self.actionGroup)
-            action.setObjectName(objName + "Sep")
-            action.triggered.connect(lambda c, a=action: self.openExporerSeparate(a))
+        action = QAction(icon, title + " (Browser Preview)", self.actionGroup)
+        action.setObjectName(objName + "Brw")
+        action.triggered.connect(lambda c, a=action: self.openExporterBrowser(a))
 
         action = QAction(icon, title + " (No Preview)", self.actionGroup)
         action.setObjectName(objName + "WoP")
@@ -107,7 +106,7 @@ class Qgis2threejs:
         # temporary output directory
         removeTemporaryOutputDir()
 
-    def openExporter(self, _=False, webViewType=WebViewType.WEBENGINE, webViewMode=WebViewMode.INPROCESS):
+    def openExporter(self, _=False, webViewType=WebViewType.WEBENGINE, webViewMode=None):
         if self.liveExporter:
             logger.info("Qgis2threejs Exporter is already open.")
             self.liveExporter.activateWindow()
@@ -148,13 +147,10 @@ class Qgis2threejs:
                 action.triggered.emit()
                 return
 
-        if WEBENGINE_AVAILABLE:
-            if os.name == "nt":
-                self.openExporter(webViewMode=WebViewMode.EMBEDDED)
-            else:
-                self.openExporter(webViewMode=WebViewMode.SEPARATE)
+        if WEBENGINE_AVAILABLE and os.name == "nt":
+            self.openExporter(webViewMode=WebViewMode.EMBEDDED)
         else:
-            self.openExporter(webViewType=WebViewType.NONE)
+            self.openExporter(webViewType=WebViewType.BROWSER)
 
     def openExporterInProc(self, action):
         self.openExporter(webViewMode=WebViewMode.INPROCESS)
@@ -166,6 +162,10 @@ class Qgis2threejs:
 
     def openExporerSeparate(self, action):
         self.openExporter(webViewMode=WebViewMode.SEPARATE)
+        self.saveLastAction(action)
+
+    def openExporterBrowser(self, action):
+        self.openExporter(webViewType=WebViewType.BROWSER)
         self.saveLastAction(action)
 
     def openExporerWithoutPreview(self, action):

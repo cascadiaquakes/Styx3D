@@ -6,10 +6,12 @@
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QStandardItemModel, QStandardItem
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QTreeView
+from qgis.core import QgsApplication
 
 from .proppages import DEMPropertyPage
 from ..conf import PLUGIN_NAME
 from ..core.const import LayerType
+from ..core.exportsettings import BuildDEMOptions
 
 
 class Q3DTreeView(QTreeView):
@@ -18,8 +20,8 @@ class Q3DTreeView(QTreeView):
     LAYER_GROUP_ITEMS = ((LayerType.DEM, "DEM"),
                          (LayerType.POINT, "Point"),
                          (LayerType.LINESTRING, "Line"),
-                         (LayerType.POLYGON, "Polygon"),
-                         (LayerType.POINTCLOUD, "Point Cloud"))
+                         (LayerType.POLYGON, "Polygon"))
+                         # (LayerType.POINTCLOUD, "Point Cloud"))
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -64,10 +66,11 @@ class Q3DTreeView(QTreeView):
         self.actionProperties = QAction("Properties...", self)
         self.actionProperties.triggered.connect(self.onDoubleClicked)
 
-        self.actionRemoveLayer = QAction("Remove from layer tree...", self)
+        self.actionRemoveLayer = QAction("Remove from Layer Tree...", self)
         self.actionRemoveLayer.triggered.connect(self.removeAdditionalLayer)
 
-        self.actionZoomToLayer = QAction("Zoom to layer objects", self)
+        self.actionZoomToLayer = QAction("Zoom to Layer Objects", self)
+        self.actionZoomToLayer.setIcon(QgsApplication.getThemeIcon("mActionZoomToLayer.svg"))
         self.actionZoomToLayer.triggered.connect(self.zoomToLayer)
 
         # map layer
@@ -82,13 +85,6 @@ class Q3DTreeView(QTreeView):
         self.contextMenuFP.addSeparator()
         self.contextMenuFP.addAction(self.actionRemoveLayer)
 
-        # point cloud layer
-        self.contextMenuPC = QMenu(self)
-        self.contextMenuPC.addAction(self.actionZoomToLayer)
-        self.contextMenuPC.addAction(self.actionProperties)
-        self.contextMenuPC.addSeparator()
-        self.contextMenuPC.addAction(self.actionRemoveLayer)
-
         # DEM material
         self.contextMenuMtl = QMenu(self)
         self.contextMenuMtl.addAction(self.actionProperties)
@@ -97,15 +93,12 @@ class Q3DTreeView(QTreeView):
         self.contextMenuDEM = QMenu(self)
         self.contextMenuDEM.addAction(self.wnd.ui.actionAddPlane)
 
-        # point cloud group
-        self.contextMenuPCG = QMenu(self)
-        self.contextMenuPCG.addAction(self.wnd.ui.actionAddPointCloudLayer)
-
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.showContextMenu)
 
     def teardown(self):
         self.wnd = None
+        self.controller = None
 
     def addLayer(self, layer):
         # add a layer item to tree view
@@ -206,8 +199,7 @@ class Q3DTreeView(QTreeView):
                 layer.properties["mtlId"] = mtlId
 
                 layer = layer.clone()
-                layer.opt.onlyMaterial = True
-                self.controller.taskManager.addBuildLayerTask(layer)
+                self.controller.taskManager.addBuildLayerTask(layer, BuildDEMOptions(onlyMaterial=True))
 
             item = self.model().itemFromIndex(current)
             parent = item.parent()
@@ -259,9 +251,7 @@ class Q3DTreeView(QTreeView):
         if depth == 1:
             layerId = self.model().data(idx, Qt.ItemDataRole.UserRole + 1)
             if layerId:
-                if layerId.startswith("pc:"):
-                    m = self.contextMenuPC
-                elif layerId.startswith("fp:"):
+                if layerId.startswith("fp:"):
                     m = self.contextMenuFP
                 else:
                     m = self.contextMenuLyr
@@ -270,8 +260,7 @@ class Q3DTreeView(QTreeView):
             m = self.contextMenuMtl
 
         elif depth == 0:
-            m = {LayerType.DEM: self.contextMenuDEM,
-                 LayerType.POINTCLOUD: self.contextMenuPCG}.get(self.model().data(idx, Qt.ItemDataRole.UserRole + 1))
+            m = {LayerType.DEM: self.contextMenuDEM}.get(self.model().data(idx, Qt.ItemDataRole.UserRole + 1))
 
         if m:
             m.exec(self.mapToGlobal(pos))
@@ -307,5 +296,4 @@ class Q3DTreeView(QTreeView):
     def zoomToLayer(self):
         layer = self.layerFromIndex(self.currentIndex())
         if layer:
-            s = f"app.cameraAction.zoomToLayer(app.scene.mapLayers[{layer.jsLayerId}])"
-            self.wnd.runScript(s, message=f'Zoom to layer "{layer.name}"')
+            self.controller.zoomToLayer(layer)

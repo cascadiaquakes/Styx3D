@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "declaration": true,
+    "noEmit": true,
+    "strict": false,
+
+    "rootDir": "web/",
+    "outDir": "web/src/types",
+
+    "paths": {
+      "lib/*": ["./web/js/lib/*"],
+      "three": ["./node_modules/@types/three"],
+      "three/addons/*": ["./node_modules/@types/three/examples/jsm/*"]
+    }
+  },
+  "include": [
+    "web/src/**/*.js",
+    "web/src/**/*.ts"
+  ],
+  "exclude": []
+}

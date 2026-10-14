@@ -7,8 +7,9 @@
 import logging
 
 from .basic import NoopClass, pluginDir
-from ..conf import PLUGIN_NAME, DEBUG_MODE, TESTING
+from ..conf import PLUGIN_NAME, DEBUG_MODE, IS_TESTING
 
+WRITE_LOG_FILE = bool(DEBUG_MODE == 3)
 
 QGIS_AVAILABLE = False
 try:
@@ -21,11 +22,11 @@ try:
         def emit(self, record):
             msg = self.format(record)
             if record.levelno >= logging.ERROR:
-                QgsMessageLog.logMessage(msg, tag=PLUGIN_NAME, level=Qgis.Critical, notifyUser=True)
+                QgsMessageLog.logMessage(msg, tag=PLUGIN_NAME, level=Qgis.MessageLevel.Critical, notifyUser=True)
             elif record.levelno >= logging.WARNING:
-                QgsMessageLog.logMessage(msg, tag=PLUGIN_NAME, level=Qgis.Warning, notifyUser=True)
+                QgsMessageLog.logMessage(msg, tag=PLUGIN_NAME, level=Qgis.MessageLevel.Warning, notifyUser=True)
             else:
-                QgsMessageLog.logMessage(msg, tag=PLUGIN_NAME, level=Qgis.Info, notifyUser=False)
+                QgsMessageLog.logMessage(msg, tag=PLUGIN_NAME, level=Qgis.MessageLevel.Info, notifyUser=False)
 
 except ImportError:
     pass
@@ -82,7 +83,7 @@ def getLogger(name=PLUGIN_NAME, stream=False, qgis_log=False, filepath="", list_
     return logger
 
 
-logger = web_logger = None          # NoopClass()
+logger = web_logger = NoopClass() if IS_TESTING else None
 
 def configureLoggers(is_test=False, log_to_stream=False):
     """Configure the loggers. The loggers are created if not created yet."""
@@ -92,13 +93,13 @@ def configureLoggers(is_test=False, log_to_stream=False):
 
     logger = getLogger(name=PLUGIN_NAME,
                        stream=log_to_stream,
-                       qgis_log=not TESTING,
-                       filepath=pluginDir("qgis2threejs.log") if DEBUG_MODE == 2 else "",
+                       qgis_log=not IS_TESTING,
+                       filepath=pluginDir("qgis2threejs.log") if WRITE_LOG_FILE else "",
                        list_handler=list_handler)
 
     web_logger = getLogger(name=PLUGIN_NAME + "Web",
                            stream=log_to_stream,
-                           filepath=pluginDir("qgis2threejs_web.log") if DEBUG_MODE == 2 else "",
+                           filepath=pluginDir("qgis2threejs_web.log") if WRITE_LOG_FILE else "",
                            list_handler=list_handler)
 
 

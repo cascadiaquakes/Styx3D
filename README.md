@@ -12,27 +12,17 @@ Documentation
   Online documentation: https://minorua.github.io/Qgis2threejs/docs/
 
 
-Browser Support
----------------
-
-  See [plugin wiki page](https://github.com/minorua/Qgis2threejs/wiki/Browser-Support).
-
-
 Dependencies
 ------------
 
-This plugin is powered by the following JavaScript libraries and resources:
+This plugin is powered by the JavaScript libraries listed in [`package.json`](package.json) and uses the versions specified there. Vendored copies of these libraries are included.
 
-* [three.js](https://threejs.org)
 
-* [Proj4js](https://trac.osgeo.org/proj4js/)
+Development version
+-------------------
 
-* [tween.js](https://github.com/tweenjs/tween.js/) for animation
+Node.js must be installed to use the development version. Build the JavaScript files with the following command:
 
-* [Potree Core](https://github.com/tentone/potree-core) for Potree data support
-
-* [dat-gui](https://github.com/dataarts/dat.gui) for export based on 3DViewer(dat-gui) template
-
-* [Font Awesome](https://fontawesome.com/) icons for export based on Mobile template
-
-* Python ported version of [earcut](https://github.com/mapbox/earcut) for Overlay polygon triangulation
+```sh
+node scripts/build.mjs
+```

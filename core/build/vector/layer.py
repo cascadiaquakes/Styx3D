@@ -4,7 +4,9 @@
 
 import random
 from qgis.PyQt.QtGui import QColor
-from qgis.core import (QgsCoordinateTransform, QgsExpression, QgsFeatureRequest, QgsGeometry, QgsProject, QgsRenderContext)
+from qgis.core import (
+    QgsCoordinateTransform, QgsExpression, QgsFeatureRequest, QgsGeometry, QgsProject, QgsRenderContext
+)
 
 from .feature import Feature
 from .object import ObjectType
@@ -105,9 +107,6 @@ class VectorLayer:
         """
 
         mapTo3d = self.settings.mapTo3d()
-        be = self.settings.baseExtent()
-        beGeom = be.geometry()
-        rotation = be.rotation()
         fields = self.mapLayer.fields()
         attrs = None
 
@@ -128,11 +127,6 @@ class VectorLayer:
             if geom.transform(self.transform) != 0:
                 logger.warning(f"[{self.name}] Failed to transform a geometry.")
                 continue
-
-            if rotation and self.onlyIntersecting:
-                # if map is rotated, check whether geometry intersects with the base extent
-                if not beGeom.intersects(geom):
-                    continue
 
             # set feature to expression context
             self.expressionContext.setFeature(f)
@@ -324,7 +318,7 @@ class VectorLayer:
 
         if mode == ColorWidgetFunc.RANDOM or feat is None:
             self.colorNames = self.colorNames or QColor.colorNames()
-            color = random.choice(self.colorNames)
+            color = random.choice(self.colorNames)      # nosec: B311 - random color selection
             self.colorNames.remove(color)
             return hex_color(QColor(color).name(), prefix="0x")
 

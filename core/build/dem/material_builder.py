@@ -3,33 +3,35 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 from .property_reader import DEMPropertyReader
-from ..datamanager import MaterialManager
+from ..datamanager.material import MaterialManager, MaterialType
 from ...const import DEMMtlType
 from ....utils.js import hex_color
+from ....utils.qt import canSaveAsWebP
 
 
 class DEMMaterialBuilder:
     """Generates materials for DEM layer."""
 
-    def __init__(self, layer, settings, imageManager, pathRoot, urlRoot):
+    def __init__(self, layer, settings, imageManager, assetDestination):
         self.layer = layer
         self.settings = settings
         self.materialManager = MaterialManager(imageManager, settings.materialType())
 
-        self.pathRoot = pathRoot
-        self.urlRoot = urlRoot
+        self.assetDestination = assetDestination
 
         self.mtlId = None
 
-    def setup(self, blockIndex, extent, mtlId=None, asBlock=True, useNow=True):
+    def setup(self, blockIndex, extent, dataExtent=None, mtlId=None, debugText=""):
         self.blockIndex = blockIndex
         self.extent = extent
+        self.dataExtent = dataExtent
         self.mtlId = mtlId
-        self.asBlock = asBlock
-        self.useNow = useNow
+        self.debugText = debugText
 
     def build(self):
-        # properties
+        """
+        @returns {MaterialData}
+        """
         mtlId = self.mtlId or self.layer.properties.get("mtlId")
         m = self.layer.material(mtlId)
         if m:
@@ -44,49 +46,51 @@ class DEMMaterialBuilder:
         tex_size = DEMPropertyReader.textureSize(p, self.extent, self.settings)
         opacity = DEMPropertyReader.opacity(p)
 
-        isJPEG = p.get("radioButton_JPEG")
-        fmt = "JPEG" if isJPEG else "PNG"
-        transp_background = p.get("checkBox_TransparentBackground", False) and not isJPEG
+        transparent_bg = p.get("checkBox_TransparentBackground", False)
         shading = p.get("checkBox_Shading", True)
+        flat = shading and p.get("checkBox_FlatShading", False)
 
-        # material type
-        mtype = m.get("type", DEMMtlType.MAPCANVAS)
-        if mtype == DEMMtlType.MAPCANVAS:
-            mi = self.materialManager.getMapImageIndex(tex_size.width(), tex_size.height(), self.extent,
-                                                       opacity, transp_background, shading, fmt)
+        if p.get("radioButton_WebP") and canSaveAsWebP():
+            fmt = "WebP"
+        elif p.get("radioButton_PNG"):
+            fmt = "PNG"
+        else:
+            fmt = "JPEG"
+            transparent_bg = False
 
-        elif mtype == DEMMtlType.LAYER:
-            layerids = p.get("layerIds", [])
-            mi = self.materialManager.getLayerImageIndex(layerids, tex_size.width(), tex_size.height(), self.extent,
-                                                         opacity, transp_background, shading, fmt)
+        mtl_type = m.get("type", DEMMtlType.MAPCANVAS)
+        match mtl_type:
+            case DEMMtlType.MAPCANVAS:
+                mi = self.materialManager.getMapImageIndex(tex_size.width(), tex_size.height(), self.extent, self.dataExtent,
+                                                           opacity, transparent_bg, shading, flat, fmt, self.debugText)
 
-        elif mtype == DEMMtlType.FILE:
-            filepath = p.get("lineEdit_ImageFile", "")
-            mi = self.materialManager.getImageFileIndex(filepath, opacity, transp_background=True, doubleSide=True, shading=shading)
+            case DEMMtlType.LAYER:
+                layerids = p.get("layerIds", [])
+                mi = self.materialManager.getLayerImageIndex(layerids, tex_size.width(), tex_size.height(), self.extent, self.dataExtent,
+                                                             opacity, transparent_bg, shading, flat, fmt, self.debugText)
 
-        else:  # const.MTL_COLOR
-            color = hex_color(p.get("colorButton_Color", 0), prefix="0x")
-            if shading:
-                mi = self.materialManager.getMeshMaterialIndex(color, opacity, True)
-            else:
-                mi = self.materialManager.getMeshBasicMaterialIndex(color, opacity, True)
+            case DEMMtlType.FILE:
+                filepath = p.get("lineEdit_ImageFile", "")
+                mi = self.materialManager.getImageFileIndex(filepath,
+                                                            opacity, transparent_bg=True, shading=shading, flat=flat, doubleSide=True)
 
-        # build material
+            case _:     # const.MTL_COLOR
+                mt = MaterialType.DEFAULT_MESH if shading else MaterialType.MESH_BASIC
+                color = hex_color(p.get("colorButton_Color", 0), prefix="0x")
+
+                mi = self.materialManager.getMeshIndex(mt, color, opacity, flat=flat, doubleSide=True)
+
+        mtl_suffix = f"_{mtlIndex}" if mtlIndex else ""
         ext = fmt.lower().replace("jpeg", "jpg")
-        suffix = "{}{}.{}".format(self.blockIndex, "_{}".format(mtlIndex) if mtlIndex else "", ext)
-        filepath = None if self.pathRoot is None else (self.pathRoot + suffix)
-        url = None if self.urlRoot is None else (self.urlRoot + suffix)
+        tail = f"{self.blockIndex}{mtl_suffix}.{ext}"
+
+        filepath = url = None
+        if self.assetDestination:
+            filepath = self.assetDestination.path(tail)
+            url = self.assetDestination.url(tail)
 
         d = self.materialManager.build(mi, filepath, url, self.settings.requiresJsonSerializable)
         d["mtlIndex"] = mtlIndex
-        d["useNow"] = self.useNow
-        if self.asBlock:
-            return {
-                "type": "block",
-                "layer": self.layer.jsLayerId,
-                "block": self.blockIndex,
-                "materials": [d]
-            }
         return d
 
     def currentMtl(self):

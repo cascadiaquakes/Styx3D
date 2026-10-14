@@ -5,6 +5,7 @@
 
 import os
 from datetime import datetime
+import traceback
 
 from qgis.PyQt.QtCore import Qt, QDir, QSettings, QUrl
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QMessageBox, QPushButton
@@ -16,6 +17,7 @@ from ..conf import PLUGIN_NAME
 from ..core.export.export import ExportCancelled, ThreeJSExporter
 from ..utils.basic import getTemplateConfig, templateDir, temporaryOutputDir
 from ..utils.gui import openHelp, openUrl
+from ..utils.logging import logger
 
 
 class ExportToWebDialog(QDialog):
@@ -47,8 +49,7 @@ class ExportToWebDialog(QDialog):
         title = settings.title() or QgsProject.instance().title() or QgsProject.instance().baseName() or os.path.splitext(bn)[0]
         self.ui.lineEdit_Title.setText(title)
 
-        self.ui.checkBox_UseCurrentView.setChecked(bool(settings.option("viewpoint")))
-        self.ui.checkBox_LocalMode.setChecked(bool(settings.option("localMode")))
+        self.ui.checkBox_UseCurrentView.setChecked(bool(settings.option("viewpoint.preset")))
 
         # template settings
         cbox = self.ui.comboBox_Template
@@ -87,17 +88,17 @@ class ExportToWebDialog(QDialog):
         self.ui.textBrowser.setOpenLinks(False)
         self.ui.textBrowser.anchorClicked.connect(openUrl)
 
+        self.hideProgress()
+
         # Qgis2OnlineMap plugin integration
         self.q2om = qgis.utils.plugins.get("Qgis2OnlineMap")
         if self.q2om:
-            self.ui.pushButton_Publish.clicked.connect(self.publish)
             try:
                 self.ui.pushButton_Publish.setIcon(self.q2om.action.icon())
-            except:
-                pass
-        else:
-            self.ui.pushButton_Publish.setEnabled(False)
+            except Exception:
+                logger.warning(traceback.format_exc())
 
+        self.ui.pushButton_Publish.clicked.connect(self.publish)
         self.ui.pushButton_Publish.setVisible(False)
 
     def templateChanged(self, index=None):
@@ -155,11 +156,7 @@ class ExportToWebDialog(QDialog):
         self.settings.setTitle(self.ui.lineEdit_Title.text())
 
         if self.ui.checkBox_UseCurrentView.isChecked():
-            self.settings.setOption("viewpoint", self.controller.cameraState())
-
-        local_mode = self.ui.checkBox_LocalMode.isChecked()
-        if local_mode:
-            self.settings.setOption("localMode", True)
+            self.settings.setOption("viewpoint.preset", self.controller.cameraState())
 
         # template settings
         self.settings.setTemplate(self.ui.comboBox_Template.currentData())
@@ -198,7 +195,7 @@ class ExportToWebDialog(QDialog):
 
         settings = self.settings.clone()
         settings.isPreview = False
-        settings.localMode = settings.requiresJsonSerializable = local_mode
+        settings.localMode = settings.requiresJsonSerializable = False
 
         err_msg = settings.checkValidity()
         if err_msg:
@@ -223,6 +220,9 @@ th {text-align:left;}
         self.warnings = 0
         success = False
 
+        self.ui.progressBar.show()
+        self.ui.pushButton_Cancel.show()
+
         self.progress(0, msg="Export started.")
         t0 = datetime.now()
 
@@ -231,35 +231,43 @@ th {text-align:left;}
         try:
             exporter.export(filepath, abortSignal=self.ui.pushButton_Cancel.clicked)
             success = True
+            self.progress(100)
 
         except ExportCancelled:
             self.progress(msg="<br>Export was canceled by the user.")
 
         except Exception as e:
-            self.progress(msg=f"<br>Export failed: {e}")
+            logger.error(traceback.format_exc())
+            self.progress(msg=f"<br>Export failed: {type(e).__name__}: {e}")
 
         elapsed = datetime.now() - t0
 
         for w in disabled_widgets:
             w.setEnabled(True)
 
+        self.hideProgress()
         self.ui.pushButton_Publish.setVisible(success)
 
         if not success:
-            self.ui.progressBar.setValue(0)
             return
 
         msg = "<br><a name='complete'>Export completed in {:,.2f} seconds.</a>".format(elapsed.total_seconds())
         if self.warnings:
             msg += "<br><b>There {} during the export. See above.</b>".format("was a warning" if self.warnings == 1 else "were {} warnings".format(self.warnings))
-        self.progress(100, msg=msg)
+        self.progress(None, msg=msg)
 
         data_dir = settings.outputDataDirectory()
 
         url_dir = QUrl.fromLocalFile(out_dir)
         url_data = QUrl.fromLocalFile(data_dir)
-        url_scene = QUrl.fromLocalFile(os.path.join(data_dir, "scene.js" if local_mode else "scene.json"))
+        url_scene = QUrl.fromLocalFile(os.path.join(data_dir, "scene.json"))
         url_page = QUrl.fromLocalFile(filepath)
+
+        view_link = ""
+        if os.name == "nt":
+            batch_name = os.path.splitext(filename)[0] + ".bat"
+            batch_url = QUrl.fromLocalFile(os.path.splitext(filepath)[0] + ".bat").toString()
+            view_link = f'<a href="{batch_url}" title="Run {batch_name} to start a local web server and open the exported page.">[View page]</a>'
 
         self.logHtml += f"""
 <br>
@@ -271,7 +279,7 @@ th {text-align:left;}
 <tr><th>Scene file</th>
 <td>{url_scene.toLocalFile()}</td></tr>
 <tr><th>Web page file</th>
-<td><a href="{url_page.toString()}">{url_page.toLocalFile()}</a></td></tr>
+<td>{url_page.toLocalFile()} {view_link}</td></tr>
 </table>
 """
 
@@ -286,10 +294,6 @@ th {text-align:left;}
             percentage = int(current / total * 100)
             self.ui.progressBar.setValue(percentage)
 
-            v = bool(percentage != 100)
-            self.ui.progressBar.setEnabled(v)
-            self.ui.pushButton_Cancel.setEnabled(v)
-
         if msg:
             if numbered:
                 msg = f"{self.logNextIndex}. {msg}"
@@ -301,6 +305,10 @@ th {text-align:left;}
 
     def progressNumbered(self, current=None, total=100, msg=""):
         self.progress(current, total, msg, numbered=True)
+
+    def hideProgress(self):
+        self.ui.progressBar.hide()
+        self.ui.pushButton_Cancel.hide()
 
     def log(self, msg, warning=False, indented=False):
         if warning:
@@ -317,4 +325,12 @@ th {text-align:left;}
         self.log(msg, warning, indented=True)
 
     def publish(self):
-        self.q2om.open_with_path(self.lastExportDir)
+        if self.q2om:
+            self.q2om.open_with_path(self.lastExportDir)
+            return
+
+        msg = (
+            'To use this feature, you need to install the <a href="https://plugins.qgis.org/plugins/Qgis2OnlineMap">Qgis2OnlineMap plugin</a>, '
+            "which helps you publish your exported map online."
+        )
+        QMessageBox.information(self, "Publish with Qgis2OnlineMap", msg)

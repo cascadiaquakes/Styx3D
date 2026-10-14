@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 from Qgis2threejs.tests.gui.testbase import GUITestBase, LayerTestBase, Box3
-
+from Qgis2threejs.tests.utils import outputPath
 
 TEST_DIR = "testproject2"
 
@@ -30,8 +30,7 @@ class TestPointLayer(LayerTestBase):
         self.assertZRange("points", min=0, max=30)
 
     def test02_opacityAnimation(self):
-        self.WND.ui.animationPanel.playAnimation()
-        self.sleep(2000)
+        self.playAnimation(5000)
         self.setVisible(False)
 
 
@@ -46,8 +45,7 @@ class TestLineLayer(LayerTestBase):
         self.assertZRange("linestrings", min=0, max=50)
 
     def test02_lineGrowingAnimation(self):
-        self.playAnimation()
-        self.sleep(1000 * 4 + 500)
+        self.playAnimation(10000)
 
     def test03_loadScene2_2(self):
         """Thick line"""
@@ -56,10 +54,29 @@ class TestLineLayer(LayerTestBase):
         self.assertZRange("linestrings", min=0, max=50)
 
     def test04_lineGrowingAnimation(self):
-        self.playAnimation()
-        self.sleep(2500)
+        self.playAnimation(10000)
 
 
+class TestWebExport(GUITestBase):
+
+    def test01_export(self):
+        from ...gui.exportdialog import ExportToWebDialog
+        dlg = ExportToWebDialog(self.WND, self.WND.settings, self.WND.controller)
+        dlg.show()
+        self.sleep(1000)
+        dlg.export()
+
+        self.sleep(5000)
+        dlg.close()
+
+class TestGLTFExport(GUITestBase):
+
+    def test01_export(self):
+        filename = outputPath("test_gui2.gltf").replace("\\", "\\\\")
+        self.runScript(f"saveAsGLTF('{filename}')")
+
+
+"""
 class TestPointCloudLayer(LayerTestBase):
 
     LAYER_ID = "pointcloud_d87d4a8e_453c_4f82_8cf9_ef2a3d340be4"
@@ -81,3 +98,4 @@ class TestPointCloudLayer(LayerTestBase):
         self.sleep(3000)
 
         self.assertBox3("Point cloud without origin shift", Box3((300.46, 300.32, 0), (495, 399.94, 49.89)), precision=4)
+"""

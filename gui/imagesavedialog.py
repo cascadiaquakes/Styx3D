@@ -22,7 +22,7 @@ class ImageSaveDialog(QDialog):
         self.ui.pushButton_Copy.clicked.connect(self.copyToClipboard)
         self.ui.buttonBox.helpRequested.connect(self.helpClicked)
 
-        webView = self.wnd.ui.webView
+        webView = self.wnd.webView
         size = webView.size()
         if size:
            self.setSizeFields(size.width(), size.height())
@@ -63,10 +63,7 @@ class ImageSaveDialog(QDialog):
 
         self.wnd.ui.statusbar.showMessage(self.tr("Rendering..."))
 
-        def finalized(_):
-            QDialog.accept(self)
-
-        self.wnd.runScript(f"saveCanvasImage({width}, {height})", callback=finalized)
+        self.wnd.runScript(f"saveCanvasImage({width}, {height})", callback=lambda _: QDialog.accept(self))
 
     def helpClicked(self):
         openHelp("dlg=imagesave")

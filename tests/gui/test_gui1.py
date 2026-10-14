@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import os
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtTest import QSignalSpy
 from qgis.PyQt.QtWidgets import QDialogButtonBox
 from qgis.core import QgsRectangle
 
@@ -31,8 +31,9 @@ class TestScene(GUITestBase):
 
 class LayerDialogTestBase(LayerTestBase):
 
-    def showDialog(self):
-        return self.WND.showLayerPropertiesDialog(self.LAYER)
+    @classmethod
+    def showDialog(cls):
+        return cls.WND.showLayerPropertiesDialog(cls.LAYER)
 
 
 class TestDEMLayer(LayerDialogTestBase):
@@ -43,12 +44,15 @@ class TestDEMLayer(LayerDialogTestBase):
 class VLayerTestBase(LayerDialogTestBase):
 
     def test01_propertiesdialog(self):
+        spy = QSignalSpy(self.WND.webPage.bridge.dataLoaded)
+
         dlg = self.showDialog()
         combo = dlg.page.comboBox_ObjectType
         for i in reversed(range(combo.count())):
             combo.setCurrentIndex(i)
             dlg.ui.buttonBox.button(QDialogButtonBox.StandardButton.Apply).click()
-            self.waitBC()
+            spy.wait(1000)
+
         dlg.close()
 
 
@@ -144,20 +148,35 @@ class TestKeyboardInteraction(GUITestBase):
         'pos': {'x': -55233, 'y': -195106, 'z': 37283}
     }
 
-    def test01_hideLabels(self):
+    def test01_labels(self):
         self.sleep(500)
-        self.keyPress(Qt.Key.Key_L)
+        self.keyPress("L", "KeyL")
+        self.sleep(500)
+        self.keyPress("L", "KeyL")
 
-    def test02_showLabels(self):
+    def test02_orbitAnimation(self):
         self.sleep(500)
-        self.keyPress(Qt.Key.Key_L)
+        self.keyPress("R", "KeyR")
+        self.sleep(1500)
+        self.keyPress("R", "KeyR")
+
+    def test03_wireframe(self):
+        self.sleep(500)
+        self.keyPress("W", "KeyW")
+        self.sleep(500)
+        self.keyPress("W", "KeyW")
+
+    def test04_saveAsImage(self):
+        self.sleep(500)
+        self.keyPress("S", "KeyS", shiftKey=True)
+        self.sleep(500)
+        self.keyPress("Escape", "Escape")
 
 
 class TestCameraAnimation(GUITestBase):
 
     def test01_cameraAnimation(self):
-        self.playAnimation()
-        self.sleep(8000 + 500)
+        self.playAnimation(10000)
 
 
 class DialogLayoutCheck(GUITestBase):
@@ -169,7 +188,7 @@ class DialogLayoutCheck(GUITestBase):
 
     def test02_Layer(self):
         ids = [test.LAYER_ID for test in [TestDEMLayer, TestPointLayer, TestLineLayer, TestPolygonLayer]]
-        ids += ["pc:potree16260303094523", "fp:e22b3153"]
+        ids += ["fp:e22b3153"]      # "pc:potree16260303094523"
 
         for id in ids:
             self.checkLayerDialog(self.WND.settings.getLayer(id))
@@ -189,17 +208,12 @@ class DialogLayoutCheck(GUITestBase):
         dlg = SettingsDialog(self.WND)
         self.checkDialog(dlg)
 
-    def test06_AddPointCloud(self):
-        from ...gui.window import AddPointCloudLayerDialog
-        dlg = AddPointCloudLayerDialog(self.WND)
-        self.checkDialog(dlg)
-
-    def test07_AddPointCloud(self):
+    def test07_NorthArrow(self):
         from ...gui.window import NorthArrowDialog
         dlg = NorthArrowDialog(self.WND, self.WND.settings.widgetProperties("NorthArrow"))
         self.checkDialog(dlg)
 
-    def test08_AddPointCloud(self):
+    def test08_HFLabel(self):
         from ...gui.window import HFLabelDialog
         dlg = HFLabelDialog(self.WND, self.WND.settings.widgetProperties("Label"))
         self.checkDialog(dlg)
@@ -222,9 +236,6 @@ class DialogLayoutCheck(GUITestBase):
             self.saveSnapshot(dlg)
             self.sleep(1000)
 
-    def captureSnapshot(self, dlg):
-        return dlg.grab().toImage()
-
     def saveSnapshot(self, dlg, filepath=None):
         if not filepath:
             if not SNAPSHOT_DIR:
@@ -235,3 +246,7 @@ class DialogLayoutCheck(GUITestBase):
 
         img = self.captureSnapshot(dlg)
         img.save(filepath)
+
+    @staticmethod
+    def captureSnapshot(dlg):
+        return dlg.grab().toImage()

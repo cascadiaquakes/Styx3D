@@ -2,13 +2,14 @@
 # (C) 2014 Minoru Akagi
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-from math import ceil, floor
+from math import floor
 from qgis.core import (
-    QgsGeometry, QgsPointXY, QgsRectangle, QgsFeature, QgsSpatialIndex, QgsCoordinateTransform, QgsFeatureRequest,
+    Qgis, QgsGeometry, QgsPointXY, QgsRectangle, QgsCoordinateTransform, QgsFeatureRequest,
     QgsPoint, QgsMultiPoint, QgsLineString, QgsMultiLineString, QgsPolygon, QgsMultiPolygon, QgsGeometryCollection,
-    QgsProject, QgsTessellator, QgsVertexId, QgsWkbTypes)
+    QgsProject, QgsTessellator, QgsVertexId, QgsWkbTypes
+)
 
-from ..lib.earcut import earcut
+from .geom_types import Face, Vector3, TransformFunc, Triangle, ZFunc
 from ..utils.logging import logger
 
 
@@ -20,7 +21,7 @@ class VectorGeometry:
 
     @classmethod
     def nestedPointXYList(cls, geom):
-        if geom.wkbType() == QgsWkbTypes.GeometryCollection:
+        if geom.wkbType() == Qgis.WkbType.GeometryCollection:
             pts = []
             for g in geom.asGeometryCollection():
                 pts.extend(cls.nestedPointXYList(g))
@@ -96,7 +97,7 @@ class PointGeometry(VectorGeometry):
     @classmethod
     def nestedPointXYList(cls, geom):
         """geom: a QgsGeometry object"""
-        if QgsWkbTypes.singleType(QgsWkbTypes.flatType(geom.wkbType())) == QgsWkbTypes.Point:
+        if QgsWkbTypes.singleType(QgsWkbTypes.flatType(geom.wkbType())) == Qgis.WkbType.Point:
             return geom.asMultiPoint() if geom.isMultipart() else [geom.asPoint()]
 
         return super().nestedPointXYList(geom)
@@ -179,7 +180,7 @@ class LineGeometry(VectorGeometry):
     @classmethod
     def nestedPointXYList(cls, geom):
         """geom: a QgsGeometry object"""
-        if QgsWkbTypes.singleType(QgsWkbTypes.flatType(geom.wkbType())) == QgsWkbTypes.LineString:
+        if QgsWkbTypes.singleType(QgsWkbTypes.flatType(geom.wkbType())) == Qgis.WkbType.LineString:
             return geom.asMultiPolyline() if geom.isMultipart() else [geom.asPolyline()]
 
         return super().nestedPointXYList(geom)
@@ -284,7 +285,7 @@ class PolygonGeometry(VectorGeometry):
     @classmethod
     def nestedPointXYList(cls, geom):
         """geom: a QgsGeometry object"""
-        if QgsWkbTypes.singleType(QgsWkbTypes.flatType(geom.wkbType())) == QgsWkbTypes.Polygon:
+        if QgsWkbTypes.singleType(QgsWkbTypes.flatType(geom.wkbType())) == Qgis.WkbType.Polygon:
             return geom.asMultiPolygon() if geom.isMultipart() else [geom.asPolygon()]
 
         return super().nestedPointXYList(geom)
@@ -325,10 +326,13 @@ class TINGeometry(PolygonGeometry):
     """Used with Polygon and Overlay (relative to DEM)"""
 
     def __init__(self):
-        self.triangles = []
-        self.centroids = []
+        self.triangles: list[Triangle] = []
+        self.centroids: list[Vector3] = []
 
-    def toDict(self, flat=False):
+    def toDict(self, flat=True):
+        """
+        @returns {MeshData} if flat is True
+        """
         tris = IndexedTriangles3D()
         for v0, v1, v2 in self.triangles:
             tris.addTriangle(v0, v1, v2)
@@ -346,37 +350,18 @@ class TINGeometry(PolygonGeometry):
             v = tris.vertices
             f = tris.faces
 
-        d = {"triangles": {"v": v, "f": f}}
+        d = {
+            "vertices": v,
+            "indices": f
+        }
+
         if self.centroids:
             d["centroids"] = [[x, y, z if z == z else 0] for x, y, z in self.centroids]
         return d
 
-    def toDict2(self, flat=False):
-        tris = IndexedTriangles2D()
-        for v0, v1, v2 in self.triangles:
-            tris.addTriangle(v0, v1, v2)
-
-        if flat:
-            v = []
-            for pt in tris.vertices:
-                v.extend(pt)
-
-            f = []
-            for c in tris.faces:
-                f.extend(c)
-
-        else:
-            v = tris.vertices
-            f = tris.faces
-
-        d = {"triangles": {"v": v, "f": f}}
-        if self.centroids:
-            d["centroids"] = [[x, y] for x, y, z in self.centroids]
-        return d
-
     @classmethod
-    def fromQgsGeometry(cls, geometry, z_func, transform_func, centroid=True, drop_z=False,
-                        ccw2d=False, use_z_func_cache=False, use_earcut=False):
+    def fromQgsGeometry(cls, geometry, z_func: ZFunc, transform_func: TransformFunc, centroid=True, drop_z=False,
+                        ccw2d=False, use_z_func_cache=False):
         geom = cls()
 
         if z_func:
@@ -412,39 +397,48 @@ class TINGeometry(PolygonGeometry):
             v_func = lambda x, y, z: transform_func(x, y, z + z_func(x, y))
 
         # triangulation
-        if use_earcut:
-            vertices = []
-            for poly in cls.nestedPointList(g):
-                if len(poly) == 1 and len(poly[0]) == 4:
-                    vertices.extend([v_func(pt.x(), pt.y(), pt.z()) for pt in poly[0][0:3]])
-                else:
-                    bnds = [[[pt.x(), pt.y(), pt.z()] for pt in bnd] for bnd in poly]
-                    data = earcut.flatten(bnds)
-                    v = data["vertices"]
-                    triangles = earcut.earcut(v, data["holes"], 3)
-                    vertices.extend([v_func(v[3 * i], v[3 * i + 1], v[3 * i + 2]) for i in triangles])
-        else:
-            tes = QgsTessellator(0, 0, False)
-            addPolygon = tes.addPolygon
-            for poly in cls.singleGeometries(g):
-                addPolygon(poly, 0)
+        tes = QgsTessellator()
+        tes.setTriangulationAlgorithm(Qgis.TriangulationAlgorithm.Earcut)
 
-            # mp = tes.asMultiPolygon()     # not available
-            data = tes.data()       # [x0, z0, -y0, x1, z1, -y1, ...]
-            vertices = [v_func(x, -my, z) for x, z, my in [data[i:i + 3] for i in range(0, len(data), 3)]]
+        for poly in cls.singleGeometries(g):
+            tes.addPolygon(poly, 0)
 
+        fv = memoryview(tes.vertexBuffer()).cast("f")    # [x0, z0, -y0, ...]
+        floats_per_vertex = tes.stride() // 4            # stride = n * sizeof( float )
+
+        verts = [
+            v_func(fv[i], -fv[i + 2], fv[i + 1])
+            for i in range(0, len(fv), floats_per_vertex)
+        ]
+
+        indices = memoryview(tes.indexBuffer()).cast("I")
+
+        tris = []
         if ccw2d:
             # orient triangles to counter-clockwise order
-            tris = []
-            for v0, v1, v2 in [vertices[i:i + 3] for i in range(0, len(vertices), 3)]:
-                if GeometryUtils.isClockwise([v0, v1, v2, v0]):
-                    tris.append([v0, v2, v1])
+            is_clockwise = GeometryUtils.isClockwise
+
+            for i in range(0, len(indices), 3):
+                v0 = verts[indices[i]]
+                v1 = verts[indices[i + 1]]
+                v2 = verts[indices[i + 2]]
+
+                if is_clockwise([v0, v1, v2, v0]):
+                    tris.append((v0, v2, v1))
                 else:
-                    tris.append([v0, v1, v2])
-            geom.triangles = tris
+                    tris.append((v0, v1, v2))
         else:
             # use original vertex order
-            geom.triangles = [vertices[i:i + 3] for i in range(0, len(vertices), 3)]
+            tris = [
+                (
+                    verts[indices[i]],
+                    verts[indices[i + 1]],
+                    verts[indices[i + 2]]
+                )
+                for i in range(0, len(indices), 3)
+            ]
+
+        geom.triangles = tris
 
         return geom
 
@@ -498,7 +492,8 @@ class GeometryUtils:
 class GridGeometry:
 
     """
-    Triangular grid geometry
+    Geometry of a regular grid with DEM values,
+    used to generate and clip terrain triangles.
     """
 
     def __init__(self, extent, x_segments, y_segments, values=None):
@@ -516,151 +511,74 @@ class GridGeometry:
         self.xres = self.width / x_segments
         self.yres = self.height / y_segments
 
-        self.vbands = self.hbands = None
+    def _vRect(self, x):
+        """rectangle of vertical band x (full height, one column wide)"""
+        return QgsRectangle(self.xmin + x * self.xres, self.ymin,
+                            self.xmin + (x + 1) * self.xres, self.ymax)
 
-    def setupBands(self):
-        xmin, ymin, xmax, ymax = (self.xmin, self.ymin, self.xmax, self.ymax)
-        xres, yres = (self.xres, self.yres)
+    def _hRect(self, y):
+        """rectangle of horizontal band y (full width, one row tall)"""
+        return QgsRectangle(self.xmin, self.ymax - (y + 1) * self.yres,
+                            self.xmax, self.ymax - y * self.yres)
 
-        vrects = []
-        hrects = []
-        vbands = []
-        hbands = []
+    def _xRange(self, bbox: QgsRectangle):
+        """column indices that may intersect bbox"""
+        c0 = max(floor((bbox.xMinimum() - self.xmin) / self.xres), 0)
+        c1 = min(floor((bbox.xMaximum() - self.xmin) / self.xres), self.x_segments - 1)
+        return range(c0, c1 + 1)
 
-        for x in range(self.x_segments):
-            f = QgsFeature(x)
-            r = QgsRectangle(xmin + x * xres, ymin,
-                             xmin + (x + 1) * xres, ymax)
-            f.setGeometry(QgsGeometry.fromRect(r))
-            vrects.append(r)
-            vbands.append(f)
+    def _yRange(self, bbox: QgsRectangle):
+        """row indices that may intersect bbox"""
+        r0 = max(floor((self.ymax - bbox.yMaximum()) / self.yres), 0)
+        r1 = min(floor((self.ymax - bbox.yMinimum()) / self.yres), self.y_segments - 1)
+        return range(r0, r1 + 1)
 
-        for y in range(self.y_segments):
-            f = QgsFeature(y)
-            r = QgsRectangle(xmin, ymax - (y + 1) * yres,
-                             xmax, ymax - y * yres)
-            f.setGeometry(QgsGeometry.fromRect(r))
-            hrects.append(r)
-            hbands.append(f)
-
-        self.vrects = vrects
-        self.hrects = hrects
-        self.vbands = vbands
-        self.hbands = hbands
-
-        self.vidx = QgsSpatialIndex()
-        self.vidx.addFeatures(vbands)
-
-        self.hidx = QgsSpatialIndex()
-        self.hidx.addFeatures(hbands)
-
-    def vSplit(self, geom):
+    def _vSplit(self, geom):
         """split polygon vertically"""
-        for idx in self.vidx.intersects(geom.boundingBox()):
-            geometry = geom.clipped(self.vrects[idx])
-            if geometry:
-                yield idx, geometry
+        for x in self._xRange(geom.boundingBox()):
+            geometry = geom.clipped(self._vRect(x))
+            if geometry and not geometry.isEmpty():
+                yield x, geometry
 
-    def hSplit(self, geom):
+    def _hSplit(self, geom):
         """split polygon horizontally"""
-        for idx in self.hidx.intersects(geom.boundingBox()):
-            geometry = geom.clipped(self.hrects[idx])
-            if geometry:
-                yield idx, geometry
+        for y in self._yRange(geom.boundingBox()):
+            geometry = geom.clipped(self._hRect(y))
+            if geometry and not geometry.isEmpty():
+                yield y, geometry
 
-    def splitPolygonXY(self, geom):
-        return QgsGeometry.fromMultiPolygonXY(list(self._splitPolygon(geom)))
+    def _cellTriangles(self, x, y):
+        xres, yres = (self.xres, self.yres)
+        x0 = self.xmin + x * xres
+        y0 = self.ymax - y * yres
 
-    def splitPolygon(self, geom):
-        z_func = lambda x, y: self.valueOnSurface(x, y) or 0
-        cache = FunctionCacheXY(z_func)
-        z_func = cache.func
+        a = QgsPointXY(x0, y0)
+        b = QgsPointXY(x0, y0 - yres)
+        c = QgsPointXY(x0 + xres, y0 - yres)
+        d = QgsPointXY(x0 + xres, y0)
 
-        polygons = QgsMultiPolygon()
-        for poly in self._splitPolygon(geom):
-            p = QgsPolygon()
-            ring = QgsLineString()
-            for pt in poly[0]:
-                ring.addVertex(QgsPoint(pt.x(), pt.y(), z_func(pt.x(), pt.y())))
-            p.setExteriorRing(ring)
+        return [
+            QgsGeometry.fromPolygonXY([[a, b, d, a]]),
+            QgsGeometry.fromPolygonXY([[b, c, d, b]])
+        ]
 
-            for bnd in poly[1:]:
-                ring = QgsLineString()
-                for pt in bnd:
-                    ring.addVertex(QgsPoint(pt.x(), pt.y(), z_func(pt.x(), pt.y())))
-                p.addInteriorRing(ring)
-            polygons.addGeometry(p)
-        return QgsGeometry(polygons)
+    def splitPolygon(self, geom) -> QgsGeometry:
+        cellArea = self.xres * self.yres
+        tolerance = cellArea * 1e-9
 
-    def _splitPolygon(self, geom):
-        if self.vbands is None:
-            self.setupBands()
-
-        for x, vc in self.vSplit(geom):
-            for y, c in self.hSplit(vc):
-                if c.isEmpty():
+        geoms = []
+        for x, vc in self._vSplit(geom):
+            for y, c in self._hSplit(vc):
+                if abs(c.area() - cellArea) < tolerance:
+                    geoms.extend(self._cellTriangles(x, y))
                     continue
 
-                for poly in PolygonGeometry.nestedPointXYList(c):
-                    bnds = [[[pt.x(), pt.y()] for pt in bnd] for bnd in poly]
-                    data = earcut.flatten(bnds)
-                    v = data["vertices"]
-                    triangles = earcut.earcut(v, data["holes"], data["dimensions"])
-                    vertices = [QgsPointXY(v[2 * i], v[2 * i + 1]) for i in triangles]
+                for tri in self._cellTriangles(x, y):
+                    part = tri.intersection(c)
+                    if part and not part.isEmpty():
+                        geoms.append(part)
 
-                    for i in range(0, len(vertices), 3):
-                        yield [vertices[i:i + 3]]
-
-    def segmentizeBoundaries(self, geom):
-        """geom: QgsGeometry (polygon or multi-polygon)"""
-
-        xmin, ymax = (self.xmin, self.ymax)
-        xres, yres = (self.xres, self.yres)
-        z_func = self.valueOnSurface
-
-        polys = []
-        for polygon in PolygonGeometry.nestedPointXYList(geom):
-            rings = QgsMultiLineString()
-            for i, bnd in enumerate(polygon):
-                if GeometryUtils.isClockwise(bnd) ^ (i > 0):   # xor
-                    bnd.reverse()       # outer boundary should be ccw. inner boundaries should be cw.
-
-                ring = QgsLineString()
-
-                v = bnd[0]     # QgsPointXY
-                x0, y0 = (v.x(), v.y())
-                nx0 = (x0 - xmin) / xres
-                ny0 = (ymax - y0) / yres
-                ns0 = abs(ny0 + nx0)
-
-                for v in bnd[1:]:
-                    x1, y1 = (v.x(), v.y())
-                    nx1 = (x1 - xmin) / xres
-                    ny1 = (ymax - y1) / yres
-                    ns1 = abs(ny1 + nx1)
-
-                    p = set([0])
-                    for v0, v1 in [[nx0, nx1], [ny0, ny1], [ns0, ns1]]:
-                        k = ceil(min(v0, v1))
-                        n = floor(max(v0, v1))
-                        for j in range(k, n + 1):
-                            p.add((j - v0) / (v1 - v0))
-
-                    if 1 in p:
-                        p.remove(1)
-
-                    for m in sorted(p):
-                        x = x0 + (x1 - x0) * m
-                        y = y0 + (y1 - y0) * m
-                        ring.addVertex(QgsPoint(x, y, z_func(x, y)))
-
-                    x0, y0 = (x1, y1)
-                    nx0, ny0, ns0 = (nx1, ny1, ns1)
-
-                ring.addVertex(QgsPoint(x0, y0, z_func(x0, y0)))    # last vertex
-                rings.addGeometry(ring)
-            polys.append(QgsGeometry(rings))
-        return polys
+        return QgsGeometry.collectGeometry(geoms)
 
     def value(self, x, y):
         return self.values[x + y * (self.x_segments + 1)]
@@ -694,60 +612,28 @@ class GridGeometry:
         return z3 + (z2 - z3) * (1 - sdx) + (z1 - z3) * (1 - sdy)
 
 
-class IndexedTriangles2D:
-
-    EMPDICT = {}
-
-    def __init__(self):
-        self.vertices = []
-        self.faces = []
-        self.vidx = {}   # to find whether a vertex already exists: [y][x] = vertex index
-
-    def addTriangle(self, v1, v2, v3):
-        vi1 = self._vertexIndex(v1)
-        vi2 = self._vertexIndex(v2)
-        vi3 = self._vertexIndex(v3)
-        self.faces.append([vi1, vi2, vi3])
-
-    def _vertexIndex(self, v):
-        vi = self.vidx.get(v[1], self.EMPDICT).get(v[0])
-        if vi is not None:
-            return vi
-
-        vi = len(self.vertices)
-        self.vertices.append(v)
-
-        self.vidx[v[1]] = self.vidx.get(v[1], {})
-        self.vidx[v[1]][v[0]] = vi
-        return vi
-
-
 class IndexedTriangles3D:
 
-    EMPDICT = {}
-
     def __init__(self):
-        self.vertices = []
-        self.faces = []
-        self.vidx = {}   # to find whether a vertex already exists: [z][y][x] = vertex index
+        self.vertices: list[Vector3] = []
+        self.faces: list[Face] = []
+        self.vidx: dict[Vector3, int] = {}
 
-    def addTriangle(self, v1, v2, v3):
+    def addTriangle(self, v1: Vector3, v2: Vector3, v3: Vector3):
         vi1 = self._vertexIndex(v1)
         vi2 = self._vertexIndex(v2)
         vi3 = self._vertexIndex(v3)
         self.faces.append([vi1, vi2, vi3])
 
-    def _vertexIndex(self, v):
-        vi = self.vidx.get(v[2], self.EMPDICT).get(v[1], self.EMPDICT).get(v[0])
+    def _vertexIndex(self, v: Vector3) -> int:
+        vi = self.vidx.get(v)
         if vi is not None:
             return vi
 
         vi = len(self.vertices)
         self.vertices.append(v)
 
-        self.vidx[v[2]] = self.vidx.get(v[2], {})
-        self.vidx[v[2]][v[1]] = self.vidx[v[2]].get(v[1], {})
-        self.vidx[v[2]][v[1]][v[0]] = vi
+        self.vidx[v] = vi
         return vi
 
 
@@ -756,13 +642,11 @@ def dissolvePolygonsWithinExtent(polygon_layer, extent, crs):
        polygon_layer: QgsVectorLayer
        extent: MapExtent
        crs: QgsCoordinateReferenceSystem. CRS of the extent"""
-    extGeom = extent.geometry()
-    rotation = extent.rotation()
     transform = QgsCoordinateTransform(polygon_layer.crs(), crs, QgsProject.instance())
 
     combi = None
     request = QgsFeatureRequest()
-    request.setFilterRect(transform.transformBoundingBox(extent.boundingBox(), QgsCoordinateTransform.ReverseTransform))
+    request.setFilterRect(transform.transformBoundingBox(extent.boundingBox(), QgsCoordinateTransform.TransformDirection.Reverse))
     for f in polygon_layer.getFeatures(request):
         geometry = f.geometry()
         if geometry is None:
@@ -773,10 +657,6 @@ def dissolvePolygonsWithinExtent(polygon_layer, extent, crs):
         geom = QgsGeometry(geometry)
         if geom.transform(transform) != 0:
             logger.warning("Failed to transform geometry to project CRS")
-            continue
-
-        # check if geometry intersects with the base extent
-        if rotation and not extGeom.intersects(geom):
             continue
 
         if combi:

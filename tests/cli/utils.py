@@ -2,21 +2,15 @@
 # (C) 2025 Minoru Akagi
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-from ... import conf
-conf.TESTING = True
-
 import os
 import sys
 
 from qgis.PyQt.QtCore import QSize
-from qgis.PyQt.QtGui import QColor
-from qgis.PyQt.QtXml import QDomDocument
 from qgis.core import QgsMapSettings, QgsProject
 
-from ...core.mapextent import MapExtent
+from ... import conf
 from ...utils.basic import pluginDir
-from ...utils.logging import configureLoggers, logger
-from ...utils.qgis import getLayersByLayerIds
+from ...utils import logging
 
 # constants
 TEX_WIDTH, TEX_HEIGHT = (1024, 1024)
@@ -25,9 +19,10 @@ TEX_WIDTH, TEX_HEIGHT = (1024, 1024)
 log_to_stream = not sys.argv[0].endswith("run_test.py")
 
 # configure logger handlers for tests
-configureLoggers(is_test=True, log_to_stream=log_to_stream)
+logging.configureLoggers(is_test=True, log_to_stream=log_to_stream)
 
-logger.info(f"TESTING: {conf.TESTING}")
+logger = logging.logger
+logger.info(f"TESTING: {conf.IS_TESTING}")
 logger.info(f"DEBUG_MODE: {conf.DEBUG_MODE}")
 logger.info(f"sys.argv: {sys.argv}")
 
@@ -80,44 +75,18 @@ def stop_app():
 
 
 def loadProject(filename):
-    # clear the map layer registry
-    QgsProject.instance().removeAllMapLayers()
+    project = QgsProject.instance()
+    project.clear()
 
-    assert os.path.exists(filename), "project file does not exist: " + filename
+    if not project.read(filename):
+        raise RuntimeError(f"Failed to load the project: {project.error()} {filename}")
 
-    # load the project
-    QgsProject.instance().read(filename)
-    assert QgsProject.instance().mapLayers(), "no layers in map layer registry"
+    map_settings = QgsMapSettings()
+    map_settings.setDestinationCrs(project.crs())
+    map_settings.setTransformContext(project.transformContext())
+    map_settings.setLayers(project.layerTreeRoot().checkedLayers())
+    map_settings.setExtent(project.viewSettings().defaultViewExtent())
+    map_settings.setOutputSize(QSize(TEX_WIDTH, TEX_HEIGHT))
+    map_settings.setBackgroundColor(project.backgroundColor())
 
-    doc = QDomDocument()
-    with open(filename, encoding="utf-8") as f:
-        doc.setContent(f.read())
-
-    # map settings
-    mapSettings = QgsMapSettings()
-    mapSettings.readXml(doc.elementsByTagName("mapcanvas").at(0))
-
-    # visible layers
-    layerIds = []
-    nodes = doc.elementsByTagName("legendlayer")
-    for i in range(nodes.count()):
-        elem = nodes.at(i).toElement().elementsByTagName("legendlayerfile").at(0).toElement()
-        if elem.attribute("visible") == "1":
-            layerIds.append(elem.attribute("layerid"))
-    mapSettings.setLayers(getLayersByLayerIds(layerIds))
-
-    # canvas color
-    red = int(doc.elementsByTagName("CanvasColorRedPart").at(0).toElement().text())
-    green = int(doc.elementsByTagName("CanvasColorGreenPart").at(0).toElement().text())
-    blue = int(doc.elementsByTagName("CanvasColorBluePart").at(0).toElement().text())
-    mapSettings.setBackgroundColor(QColor(red, green, blue))
-
-    # extent
-    MapExtent(mapSettings.extent().center(),
-              mapSettings.extent().height(),
-              mapSettings.extent().height(), 0).toMapSettings(mapSettings)
-
-    # texture base size
-    mapSettings.setOutputSize(QSize(TEX_WIDTH, TEX_HEIGHT))
-
-    return mapSettings
+    return map_settings
