@@ -23,14 +23,13 @@ num_finalized = 0   # number of Python objects that all references are gone
 
 def objectsOfInterest(wnd):
     return [
-        ("live exporter", wnd),
+        ("live viewer", wnd),
         ("controller", wnd.controller),
         ("builder", wnd.controller.builder),
         ("thread", wnd.controller.thread),
         ("web view", wnd.webView),
         ("web page", wnd.webPage),
-        ("tree view", wnd.ui.treeView),
-        ("animation panel", wnd.ui.animationPanel)
+        ("tree view", wnd.ui.treeView)
     ]
 
 
@@ -55,29 +54,3 @@ def objectFinalized(msg):
     global num_finalized
     num_finalized += 1
     logger.debug(f"<{num_finalized}> {msg}")
-
-
-def logReferenceCount(wnd):
-    temp_dir = temporaryOutputDir()
-    if USE_OBJGRAPH:
-        QDir().mkpath(temp_dir)
-
-    objs = objectsOfInterest(wnd)
-    qobjs = []
-    for name, obj in objs:
-        if obj is None:
-            logger.debug(f"{name} is None.")
-            continue
-
-        logger.debug(f"Number of ref. to {name} is {sys.getrefcount(obj)}.")
-
-        if USE_OBJGRAPH:
-            objgraph.show_backrefs(obj, max_depth=3, too_many=10, filename=temporaryOutputDir(f"ref_{name}.dot"))
-
-        if isinstance(obj, QObject):
-            qobjs.append(obj)
-
-    logger.debug(f"Total objects: {len(objs)}, QObject: {len(qobjs)}")
-
-    if USE_OBJGRAPH:
-        openDirectory(temp_dir)

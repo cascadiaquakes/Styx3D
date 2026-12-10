@@ -2,7 +2,6 @@
 # (C) 2018 Minoru Akagi
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-from PyQt6.QtCore import Qt
 
 
 class LayerType:
@@ -31,8 +30,6 @@ class DEMMtlType:
 
 class ScriptFile:
     """Enum for JavaScript files"""
-    GLTFLOADER = 1
-    COLLADALOADER = 2
     OUTLINE = 4
     VIEWHELPER = 5
     BUFGEOMUTILS = 6
@@ -43,9 +40,6 @@ class ScriptFile:
     TILES3D = 11
 
     PROJ4 = 20
-    TWEEN = 22
-
-    TEST = 102
 
     # type
     TYPE_NON_MODULE = 0
@@ -54,8 +48,6 @@ class ScriptFile:
 
     THREE_DIR = "three/addons/"
     FILES = {
-        GLTFLOADER: (THREE_DIR + "loaders/GLTFLoader.js", TYPE_CLASS),
-        COLLADALOADER: (THREE_DIR + "loaders/ColladaLoader.js", TYPE_CLASS),
         OUTLINE: (THREE_DIR + "effects/OutlineEffect.js", TYPE_CLASS),
         VIEWHELPER: (THREE_DIR + "helpers/ViewHelper.js", TYPE_CLASS),
         ORBITCONTROLS: (THREE_DIR + "controls/OrbitControls.js", TYPE_CLASS),
@@ -65,11 +57,7 @@ class ScriptFile:
         MESHLINE: ("lib/meshline/meshline.js", TYPE_NAMESPACE),
         TILES3D: ("lib/3d-tiles-renderer/3d-tiles-renderer.js", TYPE_NAMESPACE),
 
-        PROJ4: ("lib/proj4js/proj4.js", TYPE_NON_MODULE),
-        TWEEN: ("lib/tweenjs/tween.js", TYPE_NON_MODULE),
-
-        # relative paths to script files from web directory
-        TEST: ("./js/test/utils.js", TYPE_NON_MODULE)
+        PROJ4: ("lib/proj4js/proj4.js", TYPE_NON_MODULE)
     }
 
 
@@ -113,9 +101,6 @@ class PropertyID:
         LBLTXT: "expression_Label"
     }
 
-    # enum for animation
-    DLY = 80
-    DUR = 81
 
     @classmethod
     def init(cls):
@@ -127,72 +112,3 @@ class PropertyID:
 
 
 PropertyID.init()
-
-
-class ATConst:
-    """Enum for animation tree widget"""
-    # ITEM TYPES
-
-    # TOP LEVEL
-    ITEM_TOPLEVEL = 32
-    ITEM_TL_CAMERA = 32
-    ITEM_TL_LAYER = 33
-
-    # TRACK
-    ITEM_TRK = 64
-
-    ITEM_TRK_CAMERA = 64
-    ITEM_TRK_OPACITY = 65
-    ITEM_TRK_TEXTURE = 66
-    ITEM_TRK_GROWING_LINE = 67
-
-    # ITEM TYPE (MEMBER OF TRACK. KEYFRAME OR EFFECT)
-    ITEM_MBR = 128
-
-    ITEM_CAMERA = 128
-    ITEM_OPACITY = 129
-    ITEM_TEXTURE = 130
-    ITEM_GROWING_LINE = 131         # EFFECT
-
-    # ITEM_TL_LAYER
-    DATA_LAYER_ID = Qt.ItemDataRole.UserRole
-
-    # TRACK
-    DATA_NEXT_INDEX = Qt.ItemDataRole.UserRole
-
-    # COMMON FOR KEYFRAME
-    DATA_EASING = Qt.ItemDataRole.UserRole + 1
-    DATA_DURATION = Qt.ItemDataRole.UserRole + 2
-    DATA_DELAY = Qt.ItemDataRole.UserRole + 3
-    DATA_NARRATION = Qt.ItemDataRole.UserRole + 4
-
-    # CAMERA KEYFRAME
-    DATA_CAMERA = Qt.ItemDataRole.UserRole
-
-    # OPACITY KEYFRAME
-    DATA_OPACITY = Qt.ItemDataRole.UserRole
-
-    # TEXTURE KEYFRAME
-    DATA_MTL_ID = Qt.ItemDataRole.UserRole
-    DATA_EFFECT = Qt.ItemDataRole.UserRole + 5
-
-    # LINE GROWING EFFECT
-    DATA_SEQ = Qt.ItemDataRole.UserRole
-
-    # EASING
-    EASING_NONE = 0
-    EASING_LINEAR = 1
-    EASING_EASE_INOUT = 2
-    EASING_EASE_IN = 3
-    EASING_EASE_OUT = 4
-
-    @classmethod
-    def defaultName(cls, typ):
-        name = ["Camera", "Opacity", "Texture", "Growing line"]
-        if typ & cls.ITEM_TRK:
-            return "Track" if typ == cls.ITEM_TRK_CAMERA else "{} track".format(name[typ - cls.ITEM_TRK])
-
-        if typ & cls.ITEM_MBR:
-            return "{} keyframe".format(name[typ - cls.ITEM_MBR])
-
-        return "UNDEF"

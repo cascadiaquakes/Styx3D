@@ -399,15 +399,19 @@ class TINGeometry(PolygonGeometry):
         # triangulation
         tes = QgsTessellator()
         tes.setTriangulationAlgorithm(Qgis.TriangulationAlgorithm.Earcut)
+        # QGIS 4.2+ always emits X/Y/Z. Older supported versions default to
+        # X/Z/-Y, so explicitly request Z-up there (issue Qgis2threejs#428).
+        if Qgis.QGIS_VERSION_INT < 40200:
+            tes.setOutputZUp(True)
 
         for poly in cls.singleGeometries(g):
             tes.addPolygon(poly, 0)
 
-        fv = memoryview(tes.vertexBuffer()).cast("f")    # [x0, z0, -y0, ...]
+        fv = memoryview(tes.vertexBuffer()).cast("f")    # [x0, y0, z0, ...]
         floats_per_vertex = tes.stride() // 4            # stride = n * sizeof( float )
 
         verts = [
-            v_func(fv[i], -fv[i + 2], fv[i + 1])
+            v_func(fv[i], fv[i + 1], fv[i + 2])
             for i in range(0, len(fv), floats_per_vertex)
         ]
 

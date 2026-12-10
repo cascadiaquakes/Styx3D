@@ -1,0 +1,51 @@
+name: Live viewer compatibility
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 9 * * 1'
+permissions:
+  contents: read
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        qgis: [stable, nightly]
+    container:
+      image: qgis/qgis:${{ matrix.qgis }}
+      options: --shm-size=1g
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QGIS_PREFIX_PATH: /usr
+      PYTHONPATH: /usr/share/qgis/python
+      QGIS_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test && npm run build
+      - run: /usr/bin/python3 tests/test_live.py
+      - run: /usr/bin/python3 tests/test_geometry.py
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: python3 scripts/package.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: viewer-${{ matrix.qgis }}
+          path: |
+            tests/output/
+            Styx3D.zip
+  upstream-review:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_upstream.py

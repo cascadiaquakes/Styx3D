@@ -22,8 +22,6 @@ export class DEMLayer extends MapLayer {
 	tilesRenderer = null;
 	tilesDEMPlugin: DEMPlugin | null = null;
 
-	anim?: any[];
-
 	declare properties: DEMLayerProperties;
 
 	clearObjects() {
@@ -185,104 +183,6 @@ export class DEMLayer extends MapLayer {
 			if (obj instanceof THREE.Mesh && obj.name != "side" && obj.name != "bottom") objs.push(obj);
 		});
 		return objs;
-	}
-
-	// texture animation
-	prepareTexAnimation(from: number, to: number) {
-		this.anim = [];
-		for (const block of this.blocks) {
-			const imgFrom = (block.materials[from].mtl as DEMMaterial).map.image as HTMLImageElement;
-			const imgTo = (block.materials[to].mtl as DEMMaterial).map.image as HTMLImageElement;
-
-			const canvas = document.createElement("canvas");
-			canvas.width = (imgFrom.width > imgTo.width) ? imgFrom.width : imgTo.width;
-			canvas.height = (imgFrom.width > imgTo.width) ? imgFrom.height : imgTo.height;
-
-			const ctx = canvas.getContext("2d");
-
-			const tex = new THREE.CanvasTexture(canvas);
-			tex.anisotropy = conf.texture.anisotropy;
-			tex.colorSpace = THREE.SRGBColorSpace;
-
-			const opt: any = {
-				map: tex,
-				side: THREE.DoubleSide,
-				transparent: true
-			};
-
-			let mtl;
-			const m = block.obj.material;
-			if (m) {
-				if (m instanceof THREE.MeshToonMaterial) {
-					mtl = new THREE.MeshToonMaterial(opt);
-				}
-				else if (m instanceof THREE.MeshPhongMaterial) {
-					mtl = new THREE.MeshPhongMaterial(opt);
-				}
-				else if (m instanceof THREE.MeshStandardMaterial) {
-					if ("metalness" in m) opt.metalness = m.metalness;
-					if ("roughness" in m) opt.roughness = m.roughness;
-					mtl = new THREE.MeshStandardMaterial(opt);
-				}
-				else if (m instanceof THREE.MeshBasicMaterial) {
-					mtl = new THREE.MeshBasicMaterial(opt);
-				}
-			}
-			if (mtl === undefined) {
-				mtl = new THREE.MeshLambertMaterial(opt);
-			}
-
-			block.obj.material = mtl;
-			this.materials.add(mtl);
-
-			this.anim.push({
-				img_from: imgFrom,
-				img_to: imgTo,
-				ctx: ctx,
-				tex: mtl.map
-			});
-		}
-	}
-
-	setTextureAt(progress: number | null, effect: number) {
-
-		if (this.anim === undefined) return;
-
-		var w, h, w0, h0, w1, h1, ew, ew1;
-		for (const a of this.anim) {
-			w = a.ctx.canvas.width;
-			h = a.ctx.canvas.height;
-			w0 = a.img_from.width;
-			h0 = a.img_from.height;
-			w1 = a.img_to.width;
-			h1 = a.img_to.height;
-
-			if (effect == 0) {  // fade in
-				a.ctx.globalAlpha = 1;
-				a.ctx.drawImage(a.img_from,
-					0, 0, w0, h0,
-					0, 0, w, h);
-				a.ctx.globalAlpha = progress;
-				a.ctx.drawImage(a.img_to,
-					0, 0, w1, h1,
-					0, 0, w, h);
-			}
-			else if (effect == 2) {  // slide to left (not used)
-				if (progress === null) {
-					a.ctx.drawImage(a.img_from,
-						0, 0, w0, h0,
-						0, 0, w, h);
-				}
-				else {
-					ew1 = w1 * progress;
-					ew = w * progress;
-					a.ctx.drawImage(a.img_to,
-						w1 - ew1, 0, ew1, h1,
-						w - ew, 0, ew, h);
-				}
-			}
-			a.tex.needsUpdate = true;
-		}
 	}
 }
 

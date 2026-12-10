@@ -6,7 +6,7 @@ import os
 import base64
 import re
 
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
+from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice
 
 QGIS_AVAILABLE = False
 try:

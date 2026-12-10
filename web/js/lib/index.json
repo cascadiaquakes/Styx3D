@@ -11,12 +11,8 @@
     "name": "Proj4js",
     "url": "https://trac.osgeo.org/proj4js/"
   },
-  "tweenjs": {
-    "name": "tween.js",
-    "url": "https://github.com/tweenjs/tween.js/"
-  },
-  "dat-gui": {
-    "name": "dat.gui",
-    "url": "https://github.com/dataarts/dat.gui"
+  "3d-tiles-renderer": {
+    "name": "3D Tiles Renderer",
+    "url": "https://github.com/NASA-AMMOS/3DTilesRendererJS"
   }
 }

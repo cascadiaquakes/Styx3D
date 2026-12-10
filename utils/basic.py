@@ -3,9 +3,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import os
-import configparser
 
-from PyQt6.QtCore import QDir, QUuid
+from qgis.PyQt.QtCore import QDir, QUuid
 
 from ..conf import PLUGIN_NAME
 
@@ -26,7 +25,7 @@ def temporaryOutputDir(*subdirs):
 
 
 def pluginIconPath():
-    return pluginDir("web", "Qgis2threejs.png")
+    return pluginDir("svg", "styx3d_small.svg")
 
 
 ### conversion ###
@@ -44,32 +43,8 @@ def parseFloat(string, def_val=None):
         return def_val
 
 
-### template config ###
-def templateDir():
-    return pluginDir("web/templates")
 
 
-def getTemplateConfig(template_path):
-    """Read a template's .txt metadata file and return it as a dict.
-
-    Args:
-        template_path: Relative path to the template file.
-
-    Returns:
-        dict: Meta information (includes 'path' key with absolute template path).
-    """
-    abspath = os.path.join(templateDir(), template_path)
-    meta_path = os.path.splitext(abspath)[0] + ".txt"
-
-    if not os.path.exists(meta_path):
-        return {}
-    parser = configparser.ConfigParser()
-    parser.read(meta_path)
-    config = {"path": abspath}
-    for item in parser.items("general"):
-        config[item[0]] = item[1]
-
-    return config
 
 
 ### Miscellaneous functions ###

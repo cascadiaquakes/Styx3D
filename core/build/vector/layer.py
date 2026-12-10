@@ -21,18 +21,17 @@ from ....utils.logging import logger
 class VectorLayer:
     """Represents a vector layer associated with a selected 3D object type.
 
-    This class wraps a QGIS vector layer together with exporter settings and the material/model managers,
+    This class wraps a QGIS vector layer together with scene settings and the material manager,
     and provides methods for iterating over its features.
     """
 
-    # (Layer, ExportSettings, MaterialManager, ModelManager)
-    def __init__(self, layer, settings, materialManager, modelManager):
+    # (Layer, ExportSettings, MaterialManager)
+    def __init__(self, layer, settings, materialManager):
         """
         Args:
             layer: Layer object.
             settings: ExportSettings object.
             materialManager: Manager used to create/get material indices for features.
-            modelManager: Manager used to identify external 3D models.
         """
         self.type = layer.type
         self.mapLayer = layer.mapLayer
@@ -45,16 +44,13 @@ class VectorLayer:
         self.expressionContext = self.mapLayer.createExpressionContext()
 
         otc = ObjectType.typeByName(self.properties.get("comboBox_ObjectType"), layer.type)
-        if otc == ObjectType.ModelFile:
-            self.ot = otc(settings, modelManager)
-        elif otc:
+        if otc:
             self.ot = otc(settings, materialManager)
         else:
             self.ot = None
             logger.error("Shape type not found: {} ({})".format(self.properties.get("comboBox_ObjectType"), self.name))
 
         self.materialManager = materialManager
-        self.modelManager = modelManager
         self.colorNames = []        # for random color
 
         self.transform = QgsCoordinateTransform(self.mapLayer.crs(), settings.crs, QgsProject.instance())
@@ -79,17 +75,6 @@ class VectorLayer:
         self.pids = [PID.ALT] + self.ot.pids
         if self.hasLabel:
             self.pids += [PID.LBLH, PID.LBLTXT]
-
-        # animation
-        self.anim_exprs = None
-        if self.type == LayerType.LINESTRING and otc in [ObjectType.Line, ObjectType.ThickLine]:
-            tracks = list(self.settings.tracksWithExpressions(layer.layerId))
-            if tracks:
-                kf = tracks[0].get("keyframes", [{}])[0]
-                self.anim_exprs = {
-                    PID.DLY: QgsExpression(str(kf.get("delay", 0))),
-                    PID.DUR: QgsExpression(str(kf.get("duration", DEF_SETS.ANM_DURATION)))
-                }
 
     def features(self, request=None):
         """Yield Feature objects for export.
@@ -133,10 +118,6 @@ class VectorLayer:
 
             # properties
             props = self.evaluateProperties(f, self.pids)
-
-            if self.anim_exprs:
-                for pid, expr in self.anim_exprs.items():
-                    props[pid] = expr.evaluate(self.expressionContext)
 
             # attributes
             if self.writeAttrs:
@@ -318,7 +299,8 @@ class VectorLayer:
 
         if mode == ColorWidgetFunc.RANDOM or feat is None:
             self.colorNames = self.colorNames or QColor.colorNames()
-            color = random.choice(self.colorNames)      # nosec: B311 - random color selection
+            # Random colors are cosmetic, not security-sensitive.
+            color = random.choice(self.colorNames)      # nosec B311
             self.colorNames.remove(color)
             return hex_color(QColor(color).name(), prefix="0x")
 

@@ -94,12 +94,12 @@ def configureLoggers(is_test=False, log_to_stream=False):
     logger = getLogger(name=PLUGIN_NAME,
                        stream=log_to_stream,
                        qgis_log=not IS_TESTING,
-                       filepath=pluginDir("qgis2threejs.log") if WRITE_LOG_FILE else "",
+                       filepath=pluginDir("styx3d.log") if WRITE_LOG_FILE else "",
                        list_handler=list_handler)
 
     web_logger = getLogger(name=PLUGIN_NAME + "Web",
                            stream=log_to_stream,
-                           filepath=pluginDir("qgis2threejs_web.log") if WRITE_LOG_FILE else "",
+                           filepath=pluginDir("styx3d_web.log") if WRITE_LOG_FILE else "",
                            list_handler=list_handler)
 
 

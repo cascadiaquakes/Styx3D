@@ -19,28 +19,6 @@ function ON_CLICK(id, listener) {
     if (e) e.addEventListener("click", listener);
 }
 
-function createInputBox(parent, name, label, value, unit) {
-    const d = CE("div", parent);
-    d.style.cssFloat = "left";
-
-    const lbl = CE("label", d, label);
-    const input = CE("input", d);
-    CE("span", d, unit);
-    lbl.htmlFor = input.id = input.name = name;
-    input.type = "text";
-    input.value = value;
-    return input;
-}
-
-function createCheckbox(parent, label, checked = true) {
-    const d = CE("div", parent);
-    const input = CE("input", d);
-    input.type = "checkbox";
-    input.checked = checked;
-    CE("span", d, label);
-    return input;
-}
-
 
 gui.init = () => {
     // tool buttons
@@ -66,42 +44,12 @@ gui.init = () => {
     });
 
     const btn = E("animbtn");
-    if (conf.animation.enabled && btn) {
-        const anim = app.animation.keyframes;
-
-        const playButton = () => {
-            btn.className = "playbtn";
-        };
-
-        const pauseButton = () => {
-            btn.className = "pausebtn";
-        };
-
-        btn.onclick = () => {
-            if (anim.isActive) {
-                anim.pause();
-                playButton();
-            }
-            else if (anim.isPaused) {
-                anim.resume();
-                pauseButton();
-            }
-            else anim.start();
-        };
-
-        app.addEventListener('animationStarted', pauseButton);
-        app.addEventListener('animationStopped', playButton);
-    }
 
     // popup
     ON_CLICK("closebtn", app.cleanView);
     ON_CLICK("zoomtolayer", () => app.cameraAction.zoomToLayer(app.selectedLayer));
     ON_CLICK("zoomtopoint", () => app.cameraAction.zoom());
-    ON_CLICK("orbitbtn", () => app.cameraAction.orbit());
     ON_CLICK("measurebtn", () => app.measure.start());
-
-    // narrative box
-    ON_CLICK("nextbtn", () => app.animation.keyframes.resume());
 
     // initialize modules
     for (const mod of gui.modules) {
@@ -237,58 +185,6 @@ gui.showQueryResult = (point, layer, obj, show_coords) => {
         }
     }
     gui.popup.show("queryresult");
-};
-
-gui.showPrintDialog = () => {
-    const form = CE("form");
-    form.className = "print";
-
-    const h1 = CE("div", form, "Image Size");
-    h1.style.textDecoration = "underline";
-
-    const width = createInputBox(form, "printwidth", "Width:", app.width, "px, ");
-    const height = createInputBox(form, "printheight", "Height:", app.height, "px");
-
-    const ka = createCheckbox(form, "Keep Aspect Ratio");
-
-    const h2 = CE("div", form, "Option");
-    h2.style.textDecoration = "underline";
-
-    const bg = createCheckbox(form, "Fill Background");
-
-    const btnBox = CE("div", form);
-    const ok = CE("span", btnBox, "OK");
-    const cancel = CE("span", btnBox, "Cancel");
-    btnBox.className = "buttonbox";
-
-    CE("input", form).type = "submit";
-
-    // event handlers
-    // width and height boxes
-    var aspect = app.width / app.height;
-
-    width.oninput = () => {
-        if (ka.checked) height.value = Math.round(width.value / aspect);
-    };
-
-    height.oninput = () => {
-        if (ka.checked) width.value = Math.round(height.value * aspect);
-    };
-
-    ok.onclick = () => {
-        gui.popup.show("Rendering...");
-        window.setTimeout(() => app.saveCanvasImage(width.value, height.value, bg.checked), 10);
-    };
-
-    cancel.onclick = app.cleanView;
-
-    // enter key pressed
-    form.onsubmit = () => {
-        ok.onclick();
-        return false;
-    };
-
-    gui.popup.show(form, "Save Image", true);   // modal
 };
 
 gui.layerPanel = {

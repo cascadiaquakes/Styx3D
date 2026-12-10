@@ -195,7 +195,7 @@ class Q3DController(QObject):
     def pageLoaded(self, ok):
         logger.debug("Page load finished.")
 
-        if self.webPage.url().scheme() != "file":
+        if not ok:
             return
 
         if not self.enabled:
@@ -362,11 +362,7 @@ class Q3DController(QObject):
 
         else:
             objType = layer.properties.get("comboBox_ObjectType")
-            if layer.type == LayerType.POINT:
-                if objType == "3D Model":
-                    files = [ScriptFile.COLLADALOADER, ScriptFile.GLTFLOADER]
-
-            elif layer.type == LayerType.LINESTRING:
+            if layer.type == LayerType.LINESTRING:
                 if objType == "Thick Line":
                     files = [ScriptFile.MESHLINE]
 

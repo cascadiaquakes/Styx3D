@@ -10,7 +10,7 @@ import os
 import struct
 import urllib.parse
 
-from PyQt6.QtNetwork import QHostAddress, QTcpServer
+from qgis.PyQt.QtNetwork import QHostAddress, QTcpServer
 
 from .socketinterface import SocketInterface
 from ...conf import DEBUG_MODE
@@ -51,8 +51,7 @@ class WebSocketServer(SocketInterface):
         self.server.newConnection.connect(self._onNewConnection)
 
         if not self.server.listen(QHostAddress.SpecialAddress.LocalHost, port):
-            logger.error(f"Failed to start HTTP/WebSocket server: {self.server.errorString()}")
-            return
+            raise RuntimeError(f"Could not start the local viewer server: {self.server.errorString()}")
 
         logger.debug(f"HTTP/WebSocket server is listening on 127.0.0.1:{self.port()}.")
 
@@ -200,8 +199,14 @@ class WebSocketServer(SocketInterface):
         sock.write(header + body)
 
     def _doWebSocketHandshake(self, sock, conn, headers):
+        if headers.get("origin") != self.url().rstrip("/"):
+            self._writeHttpResponse(sock, 403, b"Forbidden")
+            sock.disconnectFromHost()
+            return
         key = headers["sec-websocket-key"]
-        accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode("ascii")).digest()).decode("ascii")     # nosec B324 - required by the WebSocket protocol (RFC 6455)
+        # SHA-1 is required by the WebSocket protocol (RFC 6455), not for security.
+        digest = hashlib.sha1((key + WS_GUID).encode("ascii"), usedforsecurity=False).digest()
+        accept = base64.b64encode(digest).decode("ascii")
 
         response = (
             "HTTP/1.1 101 Switching Protocols\r\n"

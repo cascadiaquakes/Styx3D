@@ -2,11 +2,11 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<!--Qgis2threejs 3D scene preview page for external web browsers-->
-<title>Preview</title>
+<!--Styx3D scene viewer, derived from Qgis2threejs-->
+<title>Styx3D</title>
 <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
-<link rel="icon" type="image/png" href="./Qgis2threejs.png">
-<link rel="stylesheet" type="text/css" href="./css/Qgis2threejs.css">
+<link rel="icon" type="image/png" href="./styx3d_icon_128.png">
+<link rel="stylesheet" type="text/css" href="./css/Styx3D.css">
 <link rel="stylesheet" type="text/css" href="./css/preview.css">
 <script type="importmap">
 {
@@ -25,6 +25,13 @@
 </head>
 <body>
 <div id="view"></div>
+<div id="viewer-tools">
+  <button id="qgis-controls" type="button">Layers &amp; scene settings (QGIS)</button>
+  <button type="button" data-export="png">Save PNG</button>
+  <button type="button" data-export="glb">Save GLB</button>
+  <button type="button" data-export="gltf">Save glTF</button>
+</div>
+<div id="viewer-empty" hidden>No 3D objects are displayed. Use Layers &amp; scene settings to choose layers and check their extent.</div>
 
 <!-- popup -->
 <div id="popup">
@@ -51,7 +58,6 @@
       </table>
 
       <!-- camera actions and measure tool -->
-      <div id="orbitbtn" class="action-btn action-orbit">Orbit</div>
       <div id="measurebtn" class="action-btn">Measure distance</div>
     </div>
 
@@ -60,7 +66,7 @@
 
       <h1>About</h1>
       <div id="about">
-        This page was made with <a href="https://www.qgis.org/">QGIS</a> and
+        Styx3D is derived from <a href="https://www.qgis.org/">QGIS</a> and
         <a href="https://github.com/minorua/Qgis2threejs">Qgis2threejs</a> plugin.
 
         <div class="attribution">Powered by <a href="https://threejs.org/">three.js</a>.</div>
@@ -75,12 +81,6 @@
 <!-- header and footer -->
 <div id="header"></div>
 <div id="footer"></div>
-
-<!-- animation -->
-<div id="narrativebox" class="ef1">
-  <div id="narbody"></div>
-  <div id="nextbtn"></div>
-</div>
 
 <div id="msgbar">
   <div id="closemsgbar">&times;</div>

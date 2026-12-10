@@ -336,7 +336,7 @@
               <item>
                <widget class="QCheckBox" name="checkBox_ExportAttrs">
                 <property name="text">
-                 <string>Export attributes</string>
+                 <string>Show attributes</string>
                 </property>
                 <property name="checked">
                  <bool>false</bool>
@@ -743,7 +743,7 @@
   <customwidget>
    <class>PropertyWidget</class>
    <extends>QWidget</extends>
-   <header>Qgis2threejs.gui.propwidget</header>
+   <header>Styx3D.gui.propwidget</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

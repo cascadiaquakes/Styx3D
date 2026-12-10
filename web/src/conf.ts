@@ -112,14 +112,6 @@ export const conf = {
         size: 80
     },
 
-    // Animation
-    animation: {
-        enabled: false,
-        startOnLoad: false,
-        easingCurve: "Cubic",
-        repeat: false
-    },
-
     // Others
     qmarker: {
         radius: 0.004,

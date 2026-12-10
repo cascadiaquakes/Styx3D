@@ -110,7 +110,7 @@ def settingsFilePath():
     Returns empty string if the project has not been saved yet.
     """
     proj_path = QgsProject.instance().fileName()
-    return proj_path + ".qto3settings" if proj_path else ""
+    return proj_path + ".gdvsettings" if proj_path else ""
 
 
 def selectColor(parent=None):

@@ -7,7 +7,7 @@ import { app, conf, deg2rad, gui, modules, LayerType } from "./core.js";
 import { Scene } from "./scene.js";
 import { E, decompress, transformObjectValues } from "./utils.js";
 
-import type { AppData, ModelObject, Q3DEventListener } from "./types.js";
+import type { AppData, Q3DEventListener } from "./types.js";
 
 const _v = new THREE.Vector3();
 
@@ -54,7 +54,6 @@ app.init = (container) => {
     app.selectedObject = null;
     app.highlightObject = null;
 
-    app.modelBuilders = [];
 
     if (!applyUrlParameters(container)) return;
 
@@ -248,17 +247,6 @@ function setupEventListeners() {
 
         app.scene.sphereNeedsUpdate = true;
         app.render();
-
-        if (conf.animation.enabled) {
-            const btn = E("animbtn");
-            if (btn) {
-                btn.className = "playbtn";
-            }
-
-            if (conf.animation.startOnLoad) {
-                app.animation.keyframes.start();
-            }
-        }
     }, true);
 
     window.addEventListener("keydown", app.eventListener.keydown);
@@ -348,33 +336,6 @@ app.loadJSONBinaryFile = async (url: string): Promise<Record<string, ArrayBuffer
     }
 };
 
-app.loadModelFile = async (url: string): Promise<ModelObject> => {
-    const ext = url.split(".").pop();
-
-    let loader;
-    if (ext == "dae") {
-        loader = new modules.ColladaLoader(app.loadingManager);
-    }
-    else if (ext == "gltf" || ext == "glb") {
-        loader = new modules.GLTFLoader(app.loadingManager);
-    }
-    else {
-        throw new Error("Model file type not supported: " + url);
-    }
-
-    app.loadingManager.itemStart("M" + url);
-
-    const model = await new Promise<ModelObject>((resolve, reject) => {
-        loader.load(url, resolve, undefined, (error) => {
-            app.loadingManager.itemError("M" + url);
-            reject(error);
-        });
-    });
-
-    app.loadingManager.itemEnd("M" + url);
-    return model;
-};
-
 app.loadSceneFile = async (url: string): Promise<Scene> => {
     app.loadingManager.itemStart("scene");
 
@@ -412,32 +373,11 @@ app.loadSceneFile = async (url: string): Promise<Scene> => {
 app.loadData = (data: AppData): boolean => {
     try {
         app.scene.loadData(data);
-        if (data.type == "scene" && data.animation) {
-            app.animation.keyframes.load(data.animation.tracks);
-        }
         return true;
     }
     catch (e) {
         console.error(e);
         return false;
-    }
-};
-
-app.loadModelData = (data: Uint8Array, ext: string, resourcePath: string, callback: (scene: THREE.Group) => void) => {
-
-    if (ext == "dae") {
-        const model = new modules.ColladaLoader(app.loadingManager).parse(data, resourcePath);
-        if (callback) callback(model);
-    }
-    else if (ext == "gltf" || ext == "glb") {
-        new modules.GLTFLoader(app.loadingManager).parse(data, resourcePath, (model) => {
-            if (callback) callback(model);
-        }, (e) => {
-            console.warn("Failed to load a glTF model: " + e);
-        });
-    }
-    else {
-        console.warn("Model file type not supported: " + ext);
     }
 };
 
@@ -453,9 +393,6 @@ app.eventListener = {
                 case "r":
                     app.controls.reset();
                     return;
-                case "s":
-                    gui.showPrintDialog();
-                    return;
             }
             return;
         }
@@ -464,15 +401,9 @@ app.eventListener = {
             case "backspace":
                 if (app.measure.isActive) app.measure.removeLastPoint();
                 return;
-            case "enter":
-                app.animation.keyframes.resume();
-                return;
             case "escape":
                 if (gui.popup.isVisible()) {
                     app.cleanView();
-                }
-                else if (app.controls.autoRotate) {
-                    app.setRotateAnimationMode(false);
                 }
                 return;
             case "i":
@@ -480,9 +411,6 @@ app.eventListener = {
                 return;
             case "l":
                 app.setLabelVisible(!app.labelVisible);
-                return;
-            case "r":
-                app.setRotateAnimationMode(!app.controls.autoRotate);
                 return;
             case "w":
                 app.setWireframeMode(!app._wireframeMode);
@@ -724,7 +652,6 @@ app.start = () => {
 };
 
 app.pause = () => {
-    app.animation.isActive = false;
     if (app.controls) app.controls.enabled = false;
 };
 
@@ -735,13 +662,7 @@ app.resume = () => {
 // animation loop
 app.animate = () => {
 
-    if (app.animation.isActive) {
-        requestAnimationFrame(app.animate);
-
-        if (app.animation.keyframes.isActive) TWEEN.update();
-        else if (app.controls.enabled) app.controls.update();
-    }
-    else if (app.viewHelper && app.viewHelper.animating) {
+    if (app.viewHelper && app.viewHelper.animating) {
         requestAnimationFrame(app.animate);
 
         app.anim_timer.update();
@@ -827,15 +748,6 @@ app.setLabelVisible = (visible) => {
     app.render();
 };
 
-app.setRotateAnimationMode = (enabled) => {
-    if (enabled) {
-        app.animation.orbit.start();
-    }
-    else {
-        app.animation.orbit.stop();
-    }
-};
-
 app.setWireframeMode = (wireframe) => {
     if (wireframe == app._wireframeMode) return;
 
@@ -903,16 +815,6 @@ app.cameraAction = {
         app.cameraAction.zoom(_v.x, _v.y, _v.z, dist);
     },
 
-    orbit: function (x, y, z) {
-        if (app.controls.target === undefined) return;
-
-        if (x === undefined) app.controls.target.copy(app.queryTargetPosition);
-        else app.controls.target.set(x, y, z);
-
-        app.setRotateAnimationMode(true);
-        app.cleanView();
-    }
-
 };
 
 app.cleanView = () => {
@@ -925,10 +827,7 @@ app.cleanView = () => {
 
     app.selectedLayer = null;
 
-    if (app._canvasImageUrl) {
-        URL.revokeObjectURL(app._canvasImageUrl);
-        app._canvasImageUrl = null;
-    }
+
 };
 
 app.highlightFeature = (object) => {
@@ -1017,77 +916,6 @@ app.canvasClicked = (e) => {
     if (app.measure.isActive) return;
 
     app.cleanView();
-
-    if (app.controls.autoRotate) {
-        app.setRotateAnimationMode(false);
-    }
-};
-
-app.saveCanvasImage = (width, height, fill_background = true, saveImageFunc) => {
-    if (width <= 0 || height <= 0) {
-        throw new RangeError("Image width and height must be positive numbers.");
-    }
-
-    const { renderer, width: oldWidth, height: oldHeight } = app;
-
-    const saveBlob = (blob) => {
-        if (!blob) {
-            console.error("Failed to create the image blob.");
-            return;
-        }
-
-        if (app._canvasImageUrl) URL.revokeObjectURL(app._canvasImageUrl);
-        app._canvasImageUrl = URL.createObjectURL(blob);
-
-        const link = document.createElement("a");
-        link.className = "download-link";
-        link.href = app._canvasImageUrl;
-        link.download = "image.png";
-        link.textContent = "Save";
-        gui.popup.show("Click to save the image to a file." + link.outerHTML, "Image is ready");
-    };
-
-    const _saveImageFunc = saveImageFunc || ((canvas) => canvas.toBlob(saveBlob));
-    const _restoreCanvasSize = () => {
-        app.setCanvasSize(oldWidth, oldHeight);
-        app.render();
-    };
-
-    app.setCanvasSize(width, height);
-    if (!fill_background) renderer.setClearColor(0, 0);
-
-    app.render(true);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext("2d");
-    if (fill_background && conf.bgColor === null) {
-        // Render a sky-like background.
-        const gradient = ctx.createLinearGradient(0, 0, 0, height);
-        gradient.addColorStop(0, "#98c8f6");
-        gradient.addColorStop(0.4, "#cbebff");
-        gradient.addColorStop(1, "#f0f9ff");
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, width, height);
-
-        const image = new Image();
-        image.onload = () => {
-            ctx.drawImage(image, 0, 0, width, height);
-
-            _saveImageFunc(canvas);
-            _restoreCanvasSize();
-        };
-        image.src = app.renderer.domElement.toDataURL("image/png");
-    }
-    else {
-        _saveImageFunc(app.renderer.domElement);
-        _restoreCanvasSize();
-    }
-
-    const bgcolor = conf.bgColor;
-    renderer.setClearColor(bgcolor || 0, (bgcolor === null) ? 0 : 1);
 };
 
 (() => {	// measurement

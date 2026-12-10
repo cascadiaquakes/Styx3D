@@ -17,7 +17,7 @@ export class DEMPlugin {
 
     name: string = "DEMPLUGIN";
     priority: number = 0;
-    tiles: typeof TilesRenderer;
+    tiles: InstanceType<typeof TilesRenderer>;
     tileset: Tileset;
     tileEntries: Map<string, DEMTileData> = new Map();
     pendingRequests = new Map();
@@ -33,7 +33,7 @@ export class DEMPlugin {
      * Plugin has been registered.
      * @param tiles the caller
      */
-	init(tiles: typeof TilesRenderer) {
+	init(tiles: InstanceType<typeof TilesRenderer>) {
         this.tiles = tiles;
     }
 

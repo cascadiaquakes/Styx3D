@@ -2,15 +2,13 @@
 These type definitions are incomplete and may contain inaccuracies
 */
 import type * as THREE from "three";
-import type { Collada } from "three/addons/loaders/ColladaLoader.js";
-import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 
-import type { DEMMaterialType, LayerType, MaterialType, TweenType, VectorMaterialType } from "./core.js";
+import type { DEMMaterialType, LayerType, MaterialType, VectorMaterialType } from "./core.js";
 import type { Scene } from "./scene.js";
 import type { MapLayer } from "./layer/layer.js";
 import type { DEMLayer } from "./layer/demlayer.js";
 import type { LineLayer } from "./layer/linelayer.js";
-export type { LayerType, MaterialType, TweenType };
+export type { LayerType, MaterialType };
 
 //// Data structures loaded into the application
 export interface Point2 {
@@ -73,7 +71,7 @@ interface VectorLayerPropertiesBase extends LayerProperties {
 
 export interface PointLayerProperties extends VectorLayerPropertiesBase {
     type: "point";
-    objType: "Point" | "Sphere" | "Cylinder" | "Cone" | "Box" | "Disk" | "Plane" | "Billboard" | "3D Model";
+    objType: "Point" | "Sphere" | "Cylinder" | "Cone" | "Box" | "Disk" | "Plane" | "Billboard";
 }
 
 export interface LineLayerProperties extends VectorLayerPropertiesBase {
@@ -108,11 +106,7 @@ interface BaseData {
 export interface SceneData extends BaseData {
     type: "scene";
     properties: SceneProperties;
-    layers?: LayerData[];   // export
-    animation?: {           // export
-        tracks: Track[];
-        repeat: boolean;
-    };
+    layers?: LayerData[];
 }
 
 /* Material and Model */
@@ -144,15 +138,6 @@ export interface VectorMaterialData extends MaterialDataBase<VectorMaterialType>
 }
 
 export type MaterialData = DEMMaterialData | VectorMaterialData;
-
-export interface ModelData {
-    url?: string;
-    base64?: string;
-    ext?: string;
-    resourcePath?: string;
-}
-
-export type ModelObject = Collada | GLTF;
 
 /* Layer and Block */
 export interface LayerData extends BaseData {
@@ -316,7 +301,6 @@ export interface VectorLayerData extends LayerData {
     body: {
         contents?: FeatureBlockData[] | FeatureBlockDataRef[];
         materials?: VectorMaterialData[];
-        models?: ModelData[];
     };
 }
 
@@ -342,10 +326,6 @@ export interface FeatureData {
     prop?: Record<string, string | number>;
     lbl?: string;
     lh?: number;
-    anim?: {
-        delay: number;
-        duration: number;
-    };
 }
 
 export interface Feature extends FeatureData {
@@ -391,54 +371,6 @@ export interface TileDataResponse extends BaseData {
     data: DEMTileData;
 }
 
-/* Animation */
-export interface AnimationData extends BaseData {
-    type: "animation";
-    tracks: Track[];
-    repeat: boolean;
-}
-
-export interface TrackData {
-    type: string;
-    name: string;
-    enabled: boolean;
-    keyframes: Keyframe[]
-}
-
-export interface TweenProps {
-    p?: number;
-    opacity?: number;
-    theta?: number;
-    d?: number;
-    fx?: number;
-    fy?: number;
-    fz?: number;
-}
-
-export interface Track extends TrackData {
-    layerId?: number;
-    completed?: boolean;
-    prop_list?: TweenProps[];
-    currentIndex?: number;
-    _keyframes?: Keyframe[];
-    onStart?: () => void;
-    onUpdate?: (obj: TweenProps, elapsed?: number, isFirst?: boolean) => void;
-    onComplete?: (obj: TweenProps) => void;
-}
-
-export interface Keyframe {
-    delay?: number;
-    duration?: number;
-    easing?: string;
-    narration?: string;
-    camera?: CameraStateFK;
-    opacity?: number;
-    mtlId?: number;
-    mtlIndex?: number;
-    effect?: string;
-    sequential?: boolean;
-}
-
 interface CameraStateA {
     pos: Point3;
     lookAt: Point3;
@@ -454,15 +386,6 @@ interface CameraStateF {
 }
 
 export type CameraState = CameraStateA | CameraStateF;
-
-interface CameraStateFK extends CameraStateF {
-    phi?: number;
-}
-
-export interface NarrationData extends BaseData {
-    type: "narration";
-    content: string;
-}
 
 /* Preview requests, commands and signals */
 export interface CameraStateData extends BaseData {
@@ -497,8 +420,6 @@ export type AppData =
 
 export type PreviewData =
     AppData
-    | AnimationData
-    | NarrationData
     | CameraStateData
     | LabelsData
     | SignalData;
@@ -568,9 +489,6 @@ export interface App {
     mouseUpPoint: THREE.Vector2;
     _clickTimer?: ReturnType<typeof setTimeout>;
     queryTargetPosition;
-
-    /* sub-modules */
-    animation: AnimationModule;
     cameraAction;
     eventListener;
     measure;
@@ -586,11 +504,9 @@ export interface App {
     loadFile(url: string, type: XMLHttpRequestResponseType): Promise<any>;
     loadJSONFile(url: string): Promise<void>;
     loadJSONBinaryFile(url: string): Promise<any>;
-    loadModelFile(url: string): Promise<ModelObject>;
     loadSceneFile(url: string): Promise<Scene>;
 
     loadData(data: AppData): boolean;
-    loadModelData(data: Uint8Array, ext: string, resourcePath: string, callback?);
 
     buildCamera(is_ortho?: boolean);
     setupControls(name?: string);
@@ -613,12 +529,10 @@ export interface App {
     currentViewUrl();
     setCanvasSize(width, height);
     setLabelVisible(visible);
-    setRotateAnimationMode(enabled);
     setWireframeMode(wireframe);
 
     cleanView();
     highlightFeature(object);
-    saveCanvasImage(width: number, height: number, fill_background?: boolean, saveImageFunc?: (canvas: HTMLCanvasElement) => void);
 
     canvasClicked(e);
     intersectObjects(offsetX, offsetY);
@@ -627,41 +541,14 @@ export interface App {
     anim_timer;
     highlightObject;
     highlightMaterial;
-    modelBuilders;
     urlParams;
     queryMarker: THREE.Mesh;
-    _canvasImageUrl: string;
-}
-
-interface AnimationModule {
-    isActive: boolean;
-    start(): void;
-    stop(): void;
-    keyframes: {
-        isActive: boolean;
-        isPaused: boolean;
-        curveFactor: number;
-        easingFunction: (easing) => unknown;
-        tracks: Track[];
-        clear(): void;
-        load(track: Track | Track[]): void;
-        start(): void;
-        stop(): void;
-        pause(): void;
-        resume(): void;
-    };
-    orbit: {
-        isActive: boolean;
-        start(): void;
-        stop(): void;
-    };
 }
 
 export interface Gui {
     modules;
 
     /* sub-modules */
-    dat;
     popup;
     layerPanel;
 
@@ -670,7 +557,6 @@ export interface Gui {
     clean();
     showHelp();
     showQueryResult(point, layer, obj, show_coords);
-    showPrintDialog();
 }
 
 export interface Modules {
@@ -678,29 +564,10 @@ export interface Modules {
     BufferGeometryUtils;
     MapControls;
     OrbitControls;
-    ColladaLoader;
-    GLTFLoader;
     OutlineEffect;
     ViewHelper;
     meshline;
-    dat;
 }
-
-export interface Tween {
-    type: TweenType;
-    curveFactor?: number;
-    init(track: Track, layer?: MapLayer): void;
-}
-
-export interface TweenDEM extends Tween {
-    init(track: Track, layer?: DEMLayer): void;
-}
-
-export interface TweenLine extends Tween {
-    init(track: Track, layer?: LineLayer): void;
-}
-
-export type Tweens = Record<string, Tween>;
 
 //// Interface for the pyObj
 interface Signal<TArgs extends unknown[] = []> {
@@ -711,24 +578,18 @@ export interface PyObj {
     sendData: Signal<[data: PreviewData, viaQueue: boolean]>;
 
     emitInitialized(): void;
+    showControls(): void;
     emitDataLoaded(): void;
     emitDataLoadError(): void;
     emitSceneLoaded(): void;
     emitScriptReady(scriptFileId: number): void;
-    emitTweenStarted(index: number): void;
-    emitAnimationStopped(): void;
 
     showStatusMessage(message: string, timeout_ms?: number): void;
-    saveBase64(b64str: string, filename: string, is_first: boolean, is_last: boolean): void;
-    saveText(text: string, filename: string, is_first: boolean, is_last: boolean): void;
-    saveImage(dataUrl: string): void;
-    copyToClipboard(dataUrl: string): void;
 
     requestTileData(url: string): void;
 
     // dev
     emitRequestedRenderingFinished(): void;
-    sendTestResult(testName: string, result: boolean, msg: string): void;
 };
 
 //// Event map
@@ -745,12 +606,6 @@ export interface SceneEventMap extends ObjectEventMap {
 	};
 	lightChanged: {
 		light: string;
-	};
-}
-
-export interface ModelEventMap extends THREE.Object3DEventMap {
-	modelLoaded: {
-		model: ModelObject;
 	};
 }
 

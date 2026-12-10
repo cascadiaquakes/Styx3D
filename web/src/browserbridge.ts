@@ -3,13 +3,13 @@
 
 import type { PyObj, PreviewData } from "./types.ts";
 
-// must match Qgis2threejs.gui.ipc.socketinterface
+// must match Styx3D.gui.ipc.socketinterface
 const TYPE_EVENT = "EVT";
 const TYPE_COMMAND = "CMD";
 const TYPE_REQUEST = "REQ";
 const TYPE_RESPONSE = "RES";
 
-// must match Qgis2threejs.gui.ipc.ipc_const
+// must match Styx3D.gui.ipc.ipc_const
 const EVT_PAGE_LOAD_STARTED = "pageloadstart";
 const EVT_PAGE_LOADED = "pageloaded";
 const EVT_JS_ERROR_WARNING = "js_error";
@@ -17,6 +17,8 @@ const EVT_METHOD_INVOKED = "invoke";
 const EVT_QUIT = "quit";			// NOT USED
 
 const CMD_LOAD_DATA = "data";
+const CMD_CLEAR_QUEUE = "clrq";
+const CMD_REMOVE_LAYER_DATA = "rmlyr";
 const CMD_RELOAD = "reload";
 const CMD_DEV_TOOLS = "devtools";	// NOT USED
 const CMD_GPU_INFO = "gpuinfo";		// NOT USED
@@ -39,6 +41,20 @@ class SendDataSignal {
 }
 
 const sendData = new SendDataSignal();
+const dataQueue: PreviewData[] = [];
+let loadingData = false;
+
+function processNextData() {
+	if (loadingData || !dataQueue.length) return;
+	loadingData = true;
+	sendData.emit(dataQueue.shift(), true);
+}
+
+function dataFinished(name: string) {
+	invokeOnPython(name, []);
+	loadingData = false;
+	queueMicrotask(processNextData);
+}
 
 let ws: WebSocket;
 const outgoingQueue: string[] = [];
@@ -67,20 +83,15 @@ const pyObj: PyObj = {
 	sendData,
 
 	emitInitialized: proxyMethod("emitInitialized"),
-	emitDataLoaded: proxyMethod("emitDataLoaded"),
+	showControls: proxyMethod("showControls"),
+	emitDataLoaded: () => dataFinished("emitDataLoaded"),
+	// LoadingManager still calls onLoad after itemError/itemEnd. Advance only there.
 	emitDataLoadError: proxyMethod("emitDataLoadError"),
 	emitSceneLoaded: proxyMethod("emitSceneLoaded"),
 	emitScriptReady: proxyMethod("emitScriptReady"),
-	emitTweenStarted: proxyMethod("emitTweenStarted"),
-	emitAnimationStopped: proxyMethod("emitAnimationStopped"),
 	emitRequestedRenderingFinished: proxyMethod("emitRequestedRenderingFinished"),
-	sendTestResult: proxyMethod("sendTestResult"),
 
 	showStatusMessage: proxyMethod("showStatusMessage"),
-	saveBase64: proxyMethod("saveBase64"),
-	saveText: proxyMethod("saveText"),
-	saveImage: proxyMethod("saveImage"),
-	copyToClipboard: proxyMethod("copyToClipboard"),
 
 	requestTileData: proxyMethod("requestTileData")
 };
@@ -112,7 +123,20 @@ function handleMessage(raw: string) {
 		case TYPE_COMMAND:
 			switch (method) {
 				case CMD_LOAD_DATA:
-					sendData.emit(params.data, params.viaQueue);
+					if (params.viaQueue) {
+						dataQueue.push(params.data);
+						processNextData();
+					} else sendData.emit(params.data, false);
+					break;
+				case CMD_CLEAR_QUEUE:
+					dataQueue.length = 0;
+					break;
+				case CMD_REMOVE_LAYER_DATA:
+					for (let i = dataQueue.length - 1; i >= 0; i--) {
+						const data = dataQueue[i];
+						if ((data.type === "layer" && data.id === params.jsLayerId) ||
+							("layer" in data && data.layer === params.jsLayerId)) dataQueue.splice(i, 1);
+					}
 					break;
 				case CMD_RELOAD:
 					location.reload();
@@ -138,6 +162,10 @@ function handleMessage(raw: string) {
 	}
 }
 
+window.addEventListener("DOMContentLoaded", () => {
+	document.getElementById("qgis-controls")?.addEventListener("click", () => pyObj.showControls());
+});
+
 window.addEventListener("load", () => {
 	sendMessage(TYPE_EVENT, EVT_PAGE_LOADED, { ok: true });
 });
@@ -148,6 +176,12 @@ window.addEventListener("error", (e) => {
 		message: e.message,
 		lineNumber: e.lineno || -1,
 		sourceID: e.filename || ""
+	});
+});
+
+window.addEventListener("unhandledrejection", (e) => {
+	sendMessage(TYPE_EVENT, EVT_JS_ERROR_WARNING, {
+		isError: true, message: String(e.reason), lineNumber: -1, sourceID: "viewer"
 	});
 });
 
@@ -167,7 +201,7 @@ function connect() {
 	ws.addEventListener("close", () => {
 		console.warn("Connection to QGIS was closed.");
 		document.title = "[DISCONNECTED] " + document.title;
-		(window as any).showMessageBar("Connection to Qgis2threejs was lost. Reopen the preview from Qgis2threejs if needed.", "closed");
+		(window as any).showMessageBar("Connection to Styx3D was lost. Use Open viewer in the QGIS control window to reconnect.", "closed");
 	});
 
 	ws.addEventListener("error", () => {

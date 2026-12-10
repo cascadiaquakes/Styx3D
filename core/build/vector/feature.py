@@ -26,7 +26,7 @@ class Feature:
         self.props = props          # a dict
         self.attributes = attrs     # a list or None
 
-        self.material = self.model = None
+        self.material = None
 
     def clipGeometry(self, extent):
         r = extent.rotation()

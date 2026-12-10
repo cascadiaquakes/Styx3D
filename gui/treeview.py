@@ -234,7 +234,6 @@ class Q3DTreeView(QTreeView):
 
         self.updateLayerMaterials(item, layer)
 
-        self.wnd.ui.animationPanel.tree.setLayerHidden(layer.layerId, not checked)
 
     def indexDepth(self, idx):
         depth = 0

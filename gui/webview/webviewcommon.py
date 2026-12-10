@@ -5,10 +5,9 @@
 
 import json
 
-# This module may be used in an external process rather than within the QGIS process.
-from PyQt6.QtCore import QEventLoop, QTimer, QUrl, pyqtSignal
+from qgis.PyQt.QtCore import QEventLoop, QTimer, QUrl, pyqtSignal
 
-from .conf import DEBUG_MODE
+from ...conf import DEBUG_MODE
 from .const import PreviewState
 from .webbridge import WebBridge
 from .sendqueue import SendQueue
@@ -41,7 +40,7 @@ class Q3DWebPageCommon:
         self.sendQueue = self.SendQueueClass(self.bridge)
         self.bridge.dataLoaded.connect(self.sendQueue.dataLoaded)
 
-        self.previewUrl = QUrl.fromLocalFile(pluginDir("web/webengine.html").replace("\\", "/"))
+        self.previewUrl = QUrl.fromLocalFile(pluginDir("web/preview.html").replace("\\", "/"))
 
     def setup(self):
         self.setUrl(self.previewUrl)
@@ -195,8 +194,6 @@ class Q3DWebPageCommon:
 class Q3DWebViewCommon:
 
     closed = pyqtSignal()
-    devToolsClosed = pyqtSignal()
-    fileDropped = pyqtSignal(list)
 
     def __init__(self, _=None):
         self._page = None
@@ -204,18 +201,13 @@ class Q3DWebViewCommon:
     def page(self):
         return self._page
 
-    def setup(self, webViewMode=None):
+    def setup(self):
         self._page.setup()
 
     def teardown(self):
         self._page.teardown()
         self._page = None
 
-    def setPreviewEnabled(self, enabled):
-        if enabled:
-            self.startPreview()
-        else:
-            self.stopPreview()
 
     def startPreview(self):
         pass
@@ -225,9 +217,3 @@ class Q3DWebViewCommon:
 
     def runScript(self, string, message="", sourceID="webviewcommon.py", callback=None, wait=False):
         return self._page.runScript(string, message, sourceID, callback, wait)
-
-    def showGPUInfo(self):
-        self._page.setUrl(QUrl("chrome://gpu"))
-
-    def showDevTools(self):
-        pass

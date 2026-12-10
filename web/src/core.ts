@@ -6,7 +6,7 @@ import { THREE } from "./three.js";
 
 import { conf } from "./conf.js";
 
-import type { App, Gui, Modules, Tweens } from "./types.js";
+import type { App, Gui, Modules } from "./types.js";
 
 export { conf };
 
@@ -14,14 +14,11 @@ export const app = {} as App;
 
 export const gui = {
 
-	modules: [],
-	dat: null
+	modules: []
 
 } as Gui;
 
 export const modules = { THREE } as Modules;
-
-export const tweens: Tweens = {};
 
 export const deg2rad = Math.PI / 180;
 export const NODATA_Z_THRESHOLD = -1e38;
@@ -90,21 +87,6 @@ export type VectorMaterial =
 	| THREE.LineBasicMaterial
 	| THREE.LineDashedMaterial
 	| THREE.SpriteMaterial;
-	// meshline.MeshLineMaterial
-
-/**
- * @enum {number}
- */
-export const TweenType = {
-
-	CameraMotion: 64,
-	Opacity: 65,
-	Texture: 66,
-	GrowingLine: 67
-
-};
-
-export type TweenType = typeof TweenType[keyof typeof TweenType];
 
 export const UV = {
 
@@ -119,7 +101,7 @@ export function debugLog(...args: any[]) {
 }
 
 // Expose core objects globally for testing
-globalThis.__qgis2threejs = {
+globalThis.__styx3d = {
 	app,
 	conf,
 	gui,

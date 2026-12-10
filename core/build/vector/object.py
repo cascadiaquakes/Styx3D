@@ -581,74 +581,6 @@ class BillboardType(PointTypeBase):
 
 
 # ModelFileType
-class ModelFileType(PointTypeBase):
-
-    name = "3D Model"
-    pids = [PID.PATH, PID.G0, PID.G1, PID.G2, PID.G3, PID.G4]
-    experimental = True
-
-    def __init__(self, settings, modelManager=None):
-        super().__init__(settings)
-        self.modelManager = modelManager
-
-    def setupWidgets(self, ppage):
-        filterString = "Model files (*.dae *.gltf *.glb);;All files (*.*)"
-
-        ppage.setupWidgets(
-            filepath={
-                "name": "Model file",
-                "filterString": filterString,
-                "allowURL": True
-            },
-            geomItems=[
-                {"name": "Scale", "defVal": 1},
-                {
-                    "name": "Rotation (x)",
-                    "label": "Degrees",
-                    "valType": WVT.ANGLE,
-                    "defVal": 0
-                },
-                {
-                    "name": "Rotation (y)",
-                    "label": "Degrees",
-                    "valType": WVT.ANGLE,
-                    "defVal": 0
-                },
-                {
-                    "name": "Rotation (z)",
-                    "label": "Degrees",
-                    "valType": WVT.ANGLE,
-                    "defVal": 0
-                },
-                {
-                    "name": "Rotation order",
-                    "type": PropertyWidget.COMBOBOX,
-                    "defVal": "XYZ",
-                    "items": ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"]
-                }
-            ],
-            color=False,
-            opacity=False
-        )
-
-    def model(self, feat):
-        if feat.prop(PID.PATH):
-            return self.modelManager.modelIndex(feat.prop(PID.PATH))
-        return None
-
-    def geometry(self, feat, geom):
-        d = {
-            "pts": geom.toList(),
-            "rotateX": feat.prop(PID.G1),
-            "rotateY": feat.prop(PID.G2),
-            "rotateZ": feat.prop(PID.G3),
-            "scale": feat.prop(PID.G0)
-        }
-
-        if feat.prop(PID.G4) != "XYZ":    # added in 2.4
-            d["rotateO"] = feat.prop(PID.G4)
-
-        return d
 
 
 class ObjectType:
@@ -662,7 +594,6 @@ class ObjectType:
     Plane = PlaneType
     Point = PointType
     Billboard = BillboardType
-    ModelFile = ModelFileType
 
     # line
     Line = LineType
@@ -678,7 +609,7 @@ class ObjectType:
     Overlay = OverlayType
 
     Grouped = {
-        LayerType.POINT: [SphereType, CylinderType, ConeType, BoxType, DiskType, PlaneType, PointType, BillboardType, ModelFileType],
+        LayerType.POINT: [SphereType, CylinderType, ConeType, BoxType, DiskType, PlaneType, PointType, BillboardType],
         LayerType.LINESTRING: [LineType, ThickLineType, PipeType, ConeLineType, BoxLineType, WallType],
         LayerType.POLYGON: [PolygonType, ExtrudedType, OverlayType]
     }

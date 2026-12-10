@@ -12,7 +12,6 @@ from .object import ObjectType
 from ..exceptions import BuilderError
 from ..layerbuilderbase import LayerBuilderBase
 from ..datamanager.material import MaterialManager
-from ..datamanager.model import ModelManager
 from ...const import LayerType
 from ...geometry import VectorGeometry
 from ....conf import DEF_SETS, FEATURES_PER_BLOCK
@@ -38,11 +37,10 @@ class VectorLayerBuilder(LayerBuilderBase):
         super().__init__(layer, settings, imageManager, buildOptions, assetDestination, progress, log)
 
         self.materialManager = MaterialManager(imageManager, settings.materialType())
-        self.modelManager = ModelManager(settings)
 
         self.clipExtent = None
 
-        self.vlayer = VectorLayer(layer, settings, self.materialManager, self.modelManager)
+        self.vlayer = VectorLayer(layer, settings, self.materialManager)
         if self.vlayer.ot:
             self.log(f"Object type is {self.vlayer.ot.name}.")
         else:
@@ -82,31 +80,11 @@ class VectorLayerBuilder(LayerBuilderBase):
         self.features = []
         data = {}
 
-        # materials/models
-        if self._objTypeClass == ObjectType.ModelFile:
-            for feat in vlayer.features(request):
-                feat.model = vlayer.ot.model(feat)
-                self.features.append(feat)
-
-            data["models"] = self.modelManager.build(bool(self.assetDestination is not None),
-                                                     base64=self.settings.requiresJsonSerializable)
-
-            if not self.settings.isPreview:
-                self.log(
-                    "This layer references 3D model files. "
-                    "Please copy associated files to the data directory for local 3D model files. "
-                    "Remote 3D model files may not be displayed due to CORS restrictions.",
-                    warning=True
-                )
-        else:
-            for feat in vlayer.features(request):
-                feat.material = vlayer.ot.material(feat)
-                self.features.append(feat)
-
-            data["materials"] = self.materialManager.buildAll(
-                self.assetDestination,
-                base64=self.settings.requiresJsonSerializable
-            )
+        for feat in vlayer.features(request):
+            feat.material = vlayer.ot.material(feat)
+            self.features.append(feat)
+        data["materials"] = self.materialManager.buildAll(
+            self.assetDestination, base64=self.settings.requiresJsonSerializable)
 
         if build_contents:
             data["contents"] = list(self.buildContents())

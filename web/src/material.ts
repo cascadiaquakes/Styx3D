@@ -93,7 +93,7 @@ export class Material {
 					// opt.sizeAttenuation = 1;
 
 					this.mtl = new modules.meshline.MeshLineMaterial(opt);
-					this._updateAspect = () => this.mtl.resolution.set(app.width, app.height);
+					this._updateAspect = () => (this.mtl as THREE.Material & { resolution: THREE.Vector2 }).resolution.set(app.width, app.height);
 
 					this._updateAspect();
 					app.addEventListener("canvasSizeChanged", this._updateAspect);
@@ -129,7 +129,7 @@ export class Material {
 	dispose() {
 		if (!this.mtl) return;
 
-		if (this.mtl.map) this.mtl.map.dispose();   // dispose of texture
+		if ("map" in this.mtl) (this.mtl as THREE.MeshBasicMaterial).map?.dispose();   // dispose of texture
 		this.mtl.dispose();
 		this.mtl = null;
 
@@ -239,7 +239,7 @@ export class Materials extends THREE.EventDispatcher {
 	setWireframeMode(wireframe: boolean) {
 		for (const m of this.array) {
 			if (m.mtl instanceof THREE.LineBasicMaterial) continue;
-			m.mtl.wireframe = wireframe;
+			if ("wireframe" in m.mtl) m.mtl.wireframe = wireframe;
 		}
 	}
 

@@ -62,8 +62,6 @@ class FeatureBlockBuilder:
 
             if f.material is not None:
                 d["mtl"] = f.material
-            elif f.model is not None:
-                d["model"] = f.model
 
             if f.attributes is not None:
                 d["prop"] = f.attributes
@@ -72,14 +70,6 @@ class FeatureBlockBuilder:
             if text is not None and text != "":
                 d["lbl"] = str(text)
                 d["lh"] = f.prop(PID.LBLH)
-
-            if f.hasProp(PID.DLY):
-                delay = parseInt(f.prop(PID.DLY))
-                duration = parseInt(f.prop(PID.DUR))
-                d["anim"] = {
-                    "delay": delay,
-                    "duration": duration
-                }
 
             feats.append(d)
 

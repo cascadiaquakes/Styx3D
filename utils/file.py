@@ -5,7 +5,7 @@
 import os
 import shutil
 
-from PyQt6.QtCore import QDir, QFile, QFileInfo
+from qgis.PyQt.QtCore import QDir, QFile, QFileInfo
 
 from .basic import pluginDir, temporaryOutputDir
 from .logging import logger

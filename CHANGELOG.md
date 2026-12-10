@@ -1,4 +1,26 @@
-# CHANGELOG
+# Changelog
+
+## Styx3D 0.1.3
+
+- Use Styx3D branding throughout the QGIS interface, browser viewer and exports.
+- Bake the toolbar SVG clipping into paths so Qt renders it correctly; retain
+  the full source artwork and use the 128-pixel PNG in listings and the browser.
+- Complete project metadata, attribution, release packaging and validation.
+- Include the README images and editable UI source in the installable archive.
+- Remove obsolete import loaders, Qt test tooling and point-cloud sample data.
+- Open English upstream property help directly, without a JavaScript redirect.
+
+## Styx3D 0.1.2
+
+- Establish the QGIS-connected external-browser viewer and standalone web,
+  PNG and glTF/GLB exports while retaining cross-section image textures.
+- Preserve upstream 3.3 ancestry and fix QGIS 4.2 polygon coordinate handling.
+- Add generated-scene QGIS, texture and browser regression tests.
+
+## Upstream Qgis2threejs history
+
+The following entries describe upstream releases, including features not
+available in Styx3D. Their original version numbering is retained.
 
 ## [3.3] - 2026-10-14
 - Added pyramid tiles mode for DEMs

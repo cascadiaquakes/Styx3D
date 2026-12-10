@@ -4,12 +4,11 @@
 # begin: 2015-03-02
 
 # general
-PLUGIN_NAME = "Qgis2threejs"
-PLUGIN_VERSION = "3.3"
-PLUGIN_VERSION_INT = 30300
+PLUGIN_NAME = "Styx3D"
+PLUGIN_VERSION = "0.1.3"
+PLUGIN_VERSION_INT = 103
+UPSTREAM_VERSION = "3.3"
 
-# web engine view
-WEBENGINE_INPROCESS_WEBGL_AVAILABLE = False
 
 # dem layer
 GRID_DEM_OUTPUT_MODE = "grid"       # "grid" or "mesh"
@@ -20,24 +19,20 @@ FEATURES_PER_BLOCK = 500    # max number of features in a data block
 # threading
 RUN_BLDR_IN_BKGND = True    # If True, builders run in a worker thread
 
-# processing export
-P_OPEN_DIRECTORY = True
 
 # debugging and testing
 DEBUG_MODE = 0
 # 1: console logging; 2: schema validation; 3: file logging
 
-ENABLE_TESTING = bool(DEBUG_MODE)       # or True
 IS_TESTING = False                      # logger configuration
 
 # help
-HELP_URL_BASE = "https://minorua.github.io/Qgis2threejs/help/"
+HELP_URL_BASE = f"https://minorua.github.io/Qgis2threejs/docs/{UPSTREAM_VERSION}/Exporter.html"
 
 
-# default export settings
+# default scene settings
 class DEF_SETS:
 
-    TEMPLATE = "3DViewer.html"
 
     # world
     Z_EXAGGERATION = 1.0
@@ -56,6 +51,3 @@ class DEF_SETS:
     OTL_COLOR = "#ffffff"
     BG_COLOR = "#b0ffffff"
     CONN_COLOR = "#c0c0d0"
-
-    # animation
-    ANM_DURATION = 2000     # msec

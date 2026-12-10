@@ -6,7 +6,7 @@
 import json
 import logging
 
-from PyQt6.QtCore import QObject, pyqtSignal, qDebug
+from qgis.PyQt.QtCore import QObject, pyqtSignal
 
 from ...conf import DEBUG_MODE, PLUGIN_NAME
 
@@ -22,7 +22,6 @@ class SocketInterface(QObject):
     TYPE_RESPONSE = "RES"
 
     # method
-    DATA_RECEIVED = "_DR"       # params={"key": memory_key}
 
     # signals
     connected = pyqtSignal()
@@ -40,6 +39,7 @@ class SocketInterface(QObject):
 
         self._id_counter = 0
         self._callbacks = {}
+        self.disconnected.connect(self._callbacks.clear)
 
     def _next_id(self):
         self._id_counter += 1
@@ -67,28 +67,12 @@ class SocketInterface(QObject):
                 logger.debug(f"[-->][{data_type}:{id or ''}] {method} - {str(params)[:80]}")
 
             payload = b""
-            payload_dict = data.get("payload", {})
-            if payload_dict:
-                key = payload_dict.get("key")
-                size = payload_dict.get("size", 0)
-                try:
-                    payload = self.readSharedMemory(key)[:size]
-                except Exception as e:
-                    logger.error(f"Error reading shared memory: {e}")
-
-                logger.debug(f"payload: {payload[:40]}")
-
-                self.sendEvent(self.DATA_RECEIVED, {"key": key})
-
             match data_type:
                 case self.TYPE_COMMAND:
                     self.commandReceived.emit(method, params, payload)
 
                 case self.TYPE_EVENT:
-                    if method == self.DATA_RECEIVED:
-                        self.destroySharedMemory(params.get("key"))
-                    else:
-                        self.eventReceived.emit(method, params, payload)
+                    self.eventReceived.emit(method, params, payload)
 
                 case self.TYPE_REQUEST:
                     self.requestReceived.emit(id, method, params, payload)
@@ -128,19 +112,6 @@ class SocketInterface(QObject):
         if params is not None:
             msg["params"] = params
 
-        if payload is not None:
-            qDebug(f"payload: {payload[:20]}")
-
-            if isinstance(payload, dict):
-                data = json.dumps(payload).encode("utf-8")
-            else:
-                data = payload
-
-            msg["payload"] = {
-                "key": self.createSharedMemory(data),
-                "size": len(data)
-            }
-
         self.writeToSocket(self.createMessageBytes(msg))
         return True
 
@@ -156,7 +127,10 @@ class SocketInterface(QObject):
         if callback:
             self._callbacks[id] = callback
 
-        return self._send(self.TYPE_REQUEST, id=id, method=method, params=params, payload=payload)
+        sent = self._send(self.TYPE_REQUEST, id=id, method=method, params=params, payload=payload)
+        if not sent:
+            self._callbacks.pop(id, None)
+        return sent
 
     def sendResponse(self, id, method, params=None, payload=None):
         return self._send(self.TYPE_RESPONSE, id=id, method=method, params=params, payload=payload)

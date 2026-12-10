@@ -5,9 +5,8 @@ import { THREE } from "../three.js";
 
 import { deg2rad, LayerType, UV } from "../core.js";
 import { BuilderBase, VectorLayer } from "./vectorlayer.js";
-import { Models } from "../model.js";
 
-import type { GeomData, Vec3, FeatureBlockData, FeatureData, ModelObject, PointLayerProperties, VectorLayerData } from "../types.js";
+import type { GeomData, Vec3, FeatureBlockData, FeatureData, PointLayerProperties, VectorLayerData } from "../types.js";
 import type { Scene } from "../scene.js";
 
 
@@ -25,32 +24,13 @@ export class PointLayer extends VectorLayer {
         "Plane": PlaneBuilder,
         "Point": PointBuilder,
         "Billboard": BillboardBuilder,
-        "3D Model": ModelBuilder
     }
 
     declare properties: PointLayerProperties;
-    declare models: Models;
 
     constructor() {
         super();
         this.type = LayerType.Point;
-    }
-
-    loadData(data: VectorLayerData | FeatureBlockData, scene: Scene): void {
-        if (data.type == "layer" && data.properties.objType == "3D Model" && data.body !== undefined) {
-            if (this.models === undefined) {
-                this.models = new Models();
-                this.models.addEventListener("modelLoaded", (event) => {
-                    this.materials.addFromObject3D(event.model.scene);
-                    this.requestRender();
-                });
-            }
-            else {
-                this.models.clear();
-            }
-            this.models.loadData(data.body.models);
-        }
-        super.loadData(data, scene);
     }
 
     buildLabels(features) {
@@ -266,80 +246,6 @@ class BillboardBuilder extends Builder {
 
             layer.addFeature(startIndex + fidx, f, sprites);
         });
-    }
-
-}
-
-
-class ModelBuilder extends Builder {
-
-    type = "3D Model";
-
-    build(features: FeatureData[], startIndex: number) {
-        const layer = this.layer as PointLayer;
-
-        const q = new THREE.Quaternion();
-        const e = new THREE.Euler();
-
-        features.forEach((f, fidx) => {
-            const model = layer.models.get(f.model);
-
-            if (!model) {
-                console.warn(`[${layer.properties.name}] 3D Model: There is a missing model.`);
-                return;
-            }
-
-            const {
-                pts, scale,
-                rotateX,
-                rotateY,
-                rotateZ,
-                rotateO = "XYZ"
-            } = f.geom as GeomData;
-
-            const groups = [];
-            for (const pt of pts as Vec3[]) {
-                const group = new THREE.Group();
-
-                group.position.fromArray(pt);
-                group.scale.set(1, 1, this.zScale);
-                group.userData.properties = f.prop;
-
-                groups.push(group);
-            }
-
-            model.callbackOnLoad((loadedModel: ModelObject) => {
-                for (const group of groups) {
-                    const obj = loadedModel.scene.clone();
-
-                    obj.scale.setScalar(scale);
-
-                    q.setFromEuler(
-                        e.set(
-                            rotateX * deg2rad,
-                            rotateY * deg2rad,
-                            rotateZ * deg2rad,
-                            rotateO
-                        )
-                    );
-
-                    if (obj.rotation.x) {
-                        // Reset coordinate system to z-up and apply the specified rotation.
-                        obj.rotation.set(0, 0, 0);
-                        obj.quaternion.multiply(q);
-                    } else {
-                        // Convert y-up to z-up and apply the specified rotation.
-                        obj.quaternion.multiply(q);
-                        obj.quaternion.multiply(q.setFromEuler(e.set(Math.PI / 2, 0, 0)));
-                    }
-
-                    group.add(obj);
-                }
-            });
-
-            layer.addFeature(fidx + startIndex, f, groups);
-        });
-
     }
 
 }

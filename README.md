@@ -1,28 +1,46 @@
-Qgis2threejs plugin
-===================
+# Styx3D
 
-  This is a [QGIS](https://qgis.org/) plugin which visualizes DEM and vector data in 3D on web browsers.
-You can build various kinds of 3D objects and generate files for web publishing in simple procedure.
-In addition, you can save the 3D model in glTF format for 3DCG or 3D printing.
+![Styx3D Icon](./styx3d_full.png)
 
-
-Documentation
--------------
-
-  Online documentation: https://minorua.github.io/Qgis2threejs/docs/
+Styx3D is your pathway to the Underworld. Styx3D is a QGIS4 plugin designed to
+show subsurface imagery (geologic cross-sections, seismic lines, etc.) and 3D
+geologic data (such as faults, stratigraphic horizons, and earthquake
+hypocenters) in an interactive viewer along with 2D map data.
 
 
-Dependencies
-------------
+The plugin is derived from
+[Qgis2threejs](https://github.com/minorua/Qgis2threejs) by Minoru Akagi. Much
+of the functionality from that repository remains, although progressive
+divergence may occur.
 
-This plugin is powered by the JavaScript libraries listed in [`package.json`](package.json) and uses the versions specified there. Vendored copies of these libraries are included.
+## Using Styx3D
 
+Requires QGIS 4 with Python/Qt6 and a browser supporting WebGL2. Open
+**Web → Styx3D** in QGIS. Use the QGIS control window to choose layers and
+configure their properties; the linked 3D scene opens in your default browser.
+Keep QGIS and the control window open while using the live viewer.
 
-Development version
--------------------
+For geological cross-sections, use a projected project CRS and polygons with
+Z values. Polygon material settings provide **Texture Image** and
+**Reverse UV Mapping** controls:
 
-Node.js must be installed to use the development version. Build the JavaScript files with the following command:
+![Polygon texture settings](docs/images/texture-settings.png)
 
-```sh
-node scripts/build.mjs
-```
+**Help → Viewer controls** lists mouse and keyboard controls. Scene settings
+save beside the project as `.gdvsettings`. The viewer provides PNG, GLB and glTF
+exports; **Viewer → Export web scene (ZIP)…** creates a standalone web viewer.
+
+## Project information
+
+- [Development and packaging](CONTRIBUTING.md)
+- [Tests](https://github.com/cascadiaquakes/Styx3D/tree/master/tests#readme)
+- [Changelog](CHANGELOG.md)
+- [Report an issue](https://github.com/cascadiaquakes/Styx3D/issues)
+
+## License and attribution
+
+Styx3D is distributed under GPL-3.0-or-later (`LICENSE`); upstream Python files
+retain their GPL-2.0-or-later notices. The bundled three.js, meshline and
+Proj4js libraries use MIT licenses, and 3D Tiles Renderer uses Apache-2.0;
+their license texts remain in `web/js/lib/*/LICENSE*`. Qgis2threejs's project
+history remains available in Git.

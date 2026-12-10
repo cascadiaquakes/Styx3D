@@ -1,7 +1,9 @@
 // (C) 2017 Minoru Akagi
 // SPDX-License-Identifier: MIT
 
-import { app, conf, debugLog, gui, modules, E } from "./Qgis2threejs.js";
+import { app, conf, debugLog, gui, modules, E } from "./Styx3D.js";
+import { setupExports, exportScene } from "./exports.js";
+export { exportScene };
 const THREE = modules.THREE;
 export { app, conf, gui, modules, THREE }
 
@@ -64,21 +66,19 @@ export function init(off_screen: boolean, debug_mode: number, qgis_version: numb
 		loadModules(modules_to_load).then(() => _init(off_screen));
 	};
 
-	if (globalThis.pyObj) {
-		setup();
-		return;
-	}
-
-	new QWebChannel(qt.webChannelTransport, (channel) => {
-		globalThis.pyObj = channel.objects.bridge;
-		setup();
-	});
+	setup();
 }
 
 function _init(off_screen) {
 
 	const container = E("view");
-	app.init(container);
+	try {
+		app.init(container);
+		setupExports();
+	} catch (error) {
+		showMessageBar("Could not start the 3D viewer. Check that WebGL2 is enabled in your browser, then reload this page.", "error");
+		throw error;
+	}
 
 	if (off_screen) {
 		E("progress").style.display = "none";
@@ -115,14 +115,6 @@ function _init(off_screen) {
 
 	app.addEventListener("sceneLoaded", () => {
 		pyObj.emitSceneLoaded();
-	});
-
-	app.addEventListener("tweenStarted", (e) => {
-		pyObj.emitTweenStarted(e.index);
-	});
-
-	app.addEventListener("animationStopped", () => {
-		pyObj.emitAnimationStopped();
 	});
 
 	if (conf.preview.showFPS) {
@@ -193,14 +185,6 @@ function loadData(data: PreviewData, viaQueue: boolean): boolean {
 		case "cameraState":
 			setCameraState(data.state);
 			break;
-
-		case "animation":
-			startAnimation(data.tracks, data.repeat);
-			break;
-
-		case "narration":
-			showNarrativeBox(data.content);
-			break;
 	}
 
 	if (viaQueue) {
@@ -263,53 +247,23 @@ export function loadScriptFile(path: string, callback?: () => void, isModule = f
 	return true;
 }
 
-export function loadModel(url: string) {
-	/**Load a 3D model file dropped to the view.*/
-
-	const loadToScene = (res) => {
-		const parent = new THREE.Group();
-		parent.rotation.x = Math.PI / 2;
-		parent.add(res.scene);
-		app.scene.add(parent);
-
-		app.render();
-
-
-		console.log("Model " + url + " loaded.");
-		console.log("To clear the added object, use scene reload (F5).");
-
-		showMessageBar('Model preview: Successfully loaded "' + url.split("/").pop() + '". See console for details.', "success", 3000);
-	};
-	const onError = (e) => {
-		console.warn(e.message);
-		showMessageBar('Model preview: Failed to load "' + url.split("/").pop() + '". See console for details.', "warning", 5000);
-	};
-
-	const ext = url.split(".").pop();
-	if (ext == "dae") {
-		import("three/addons/loaders/ColladaLoader.js").then(({ ColladaLoader }) => {
-			const loader = new ColladaLoader(app.loadingManager);
-			loader.load(url, loadToScene, undefined, onError);
-		});
-	}
-	else if (ext == "gltf" || ext == "glb") {
-		import("three/addons/loaders/GLTFLoader.js").then(({ GLTFLoader }) => {
-			const loader = new GLTFLoader(app.loadingManager);
-			loader.load(url, loadToScene, undefined, onError);
-		});
-	}
-}
-
 export function hideLayer(layerId: number, remove_obj: boolean = false) {
 	const layer = app.scene.mapLayers[layerId];
 	if (layer === undefined) return;
 
 	layer.visible = false;
 	if (remove_obj) layer.clearObjects();
+	updateEmptyState();
+}
+
+function updateEmptyState() {
+	E("viewer-empty").hidden = Object.values(app.scene.mapLayers).some(layer =>
+		layer.visible && layer.objectGroup.children.length > 0);
 }
 
 let progressFadeoutSet = false;
 function tasksAndLoadingFinalized(success: boolean, is_scene: boolean) {
+	updateEmptyState();
 	// hide progress bar
 	E("progressbar").classList.add("fadeout");
 	progressFadeoutSet = true;
@@ -348,92 +302,6 @@ function showFPS() {
 		lastFPSTime = now;
 		tickCount = 0;
 	}, 1000);
-}
-
-export function saveAsGLTF(filename: string) {
-	const scene = new THREE.Scene();
-	for (const id in app.scene.mapLayers) {
-		const layer = app.scene.mapLayers[id];
-		const group = layer.objectGroup;
-		group.rotation.set(-Math.PI / 2, 0, 0);
-		group.name = layer.properties.name;
-		scene.add(group);
-	}
-	scene.updateMatrixWorld();
-
-	const options = {
-		binary: (filename.split(".").pop().toLowerCase() == "glb")
-	};
-
-	import("three/addons/exporters/GLTFExporter.js").then(({ GLTFExporter }) => {
-		const gltfExporter = new GLTFExporter();
-		gltfExporter.parseAsync(scene, options).then((result) => {
-			if (result instanceof ArrayBuffer) {
-				sendData(new Uint8Array(result), true, filename);
-			}
-			else {
-				sendData(JSON.stringify(result, null, 2), false, filename);
-			}
-
-			// restore preview
-			for (const id in app.scene.mapLayers) {
-				const layer = app.scene.mapLayers[id];
-				const group = layer.objectGroup;
-				group.rotation.set(0, 0, 0);
-				app.scene.add(group);
-			}
-			app.scene.updateMatrixWorld();
-			app.render();
-		});
-	});
-}
-
-export function saveAsJSON(filename: string) {
-	const obj = app.scene.toJSON();
-	const json = JSON.stringify(obj, null, 2).replace(/\[\s*([\d\s,.e+-]+)\s*\]/g, (match, inner) => {
-		return '[' + inner.replace(/\s+/g, ' ').trim() + ']';
-	});
-	sendData(json, false, filename);
-}
-
-function sendData(data: Uint8Array | string, is_base64: boolean, filename: string, callback?: () => void) {
-	const CHUNK_SIZE = 100000;
-	let offset = 0;
-
-	function sendNext() {
-		if (offset >= data.length) {
-			if (callback) callback();
-			return;
-		}
-
-		const chunk: Uint8Array | string = data.slice(offset, offset + CHUNK_SIZE);
-		const isFirst = (offset === 0);
-		const isLast = (offset + CHUNK_SIZE >= data.length);
-
-		if (chunk instanceof Uint8Array) {
-			pyObj.saveBase64(uint8ToBase64(chunk), filename, isFirst, isLast);
-		}
-		else {
-			pyObj.saveText(chunk, filename, isFirst, isLast);
-		}
-
-		offset += CHUNK_SIZE;
-
-		setTimeout(sendNext, 0);
-	}
-	sendNext();
-}
-
-function uint8ToBase64(u8: Uint8Array) {
-	if (typeof u8.toBase64 === "function") {
-		return u8.toBase64();
-	}
-
-	let binary = "";
-	for (let i = 0; i < u8.length; i++) {
-		binary += String.fromCharCode(u8[i]);
-	}
-	return btoa(binary);
 }
 
 export function requestRendering() {
@@ -591,59 +459,14 @@ export function setNorthArrowColor(color: number) {
 	app.render();
 }
 
-//// animation
-function loadKeyframeGroups(groups) {
-	app.animation.keyframes.clear();
-	app.animation.keyframes.load(groups);
-}
-
-function startAnimation(groups, repeat) {
-	if (groups) loadKeyframeGroups(groups);
-	conf.animation.repeat = repeat;
-
-	loadScriptFile("lib/tweenjs/tween.js", () => {
-		app.animation.keyframes.start();
-	});
-}
-
-export function stopAnimation() {
-	app.animation.keyframes.stop();
-	closeNarrativeBox();
-}
-
-function showNarrativeBox(content) {
-	E("narbody").innerHTML = content;
-	E("narrativebox").classList.add("visible");
-	const e = E("nextbtn");
-	e.className = "";
-	e.innerHTML = "Close";
-}
-
-function closeNarrativeBox() {
-	E("narrativebox").classList.remove("visible");
-}
-
 export function setLayerOpacity(layerId, opacity) {
 	app.scene.mapLayers[layerId].opacity = opacity;
-}
-
-export function saveCanvasImage(width, height) {
-	_saveCanvasImage(width, height, true, (canvas) => {
-		pyObj.saveImage(canvas.toDataURL("image/png"));
-	});
-}
-
-export function copyCanvasToClipboard(width, height) {
-	_saveCanvasImage(width, height, true, (canvas) => {
-		pyObj.copyToClipboard(canvas.toDataURL("image/png"));
-	});
 }
 
 
 //// wraps
 const _initLoadingManager = app.initLoadingManager.bind(app);
 const _render = app.render.bind(app);
-const _saveCanvasImage = app.saveCanvasImage.bind(app);
 
 app.initLoadingManager = () => {
 	_initLoadingManager();
@@ -663,11 +486,4 @@ app.render = (immediate) => {
 	_render(immediate);
 
 	if (immediate) tickCount++;
-};
-
-app.saveCanvasImage = (width, height, fill_background = true) => {
-	_saveCanvasImage(width, height, fill_background, (canvas) => {
-		pyObj.saveImage(canvas.toDataURL("image/png"));
-		gui.popup.hide();
-	});
 };

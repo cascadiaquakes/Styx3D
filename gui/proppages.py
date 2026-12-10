@@ -33,7 +33,6 @@ from ..core.build.vector.object import ObjectType
 from ..core.const import LayerType, DEMMtlType, GEOM_WIDGET_MAX_COUNT, MTL_WIDGET_MAX_COUNT
 from ..core.exportsettings import calculateGridSegments
 from ..core.mapextent import MapExtent
-from ..core.plugin.pluginmanager import pluginManager
 from ..utils.basic import createUid
 from ..utils.gui import selectImageFile, warningIcon
 from ..utils.js import hex_color
@@ -897,9 +896,6 @@ class VectorPropertyPage(PropertyPage, Ui_VectorPropertiesWidget):
 
         for lyr in getDEMLayersInProject():
             self.comboBox_altitudeMode.addItem('Relative to "{}" layer'.format(lyr.name()), lyr.id())
-
-        for plugin in pluginManager().demProviderPlugins():
-            self.comboBox_altitudeMode.addItem('Relative to "{}"'.format(plugin.providerName()), "plugin:" + plugin.providerId())
 
         # z/m buttons
         wkbType = mapLayer.wkbType()

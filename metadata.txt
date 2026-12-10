@@ -1,48 +1,26 @@
-# Mandatory items:
-
 [general]
-name=Qgis2threejs
+name=Styx3D
 qgisMinimumVersion=4.0
 qgisMaximumVersion=4.99
-description=3D map visualization and web export powered by three.js JavaScript library
-about=This plugin visualizes DEM and vector data in 3D within web browsers. You can easily create various 3D objects, generate files for web publishing, and export 3D models in glTF format for 3DCG or 3D printing.
-version=3.3
-author=Minoru Akagi
-email=akaginch@gmail.com
-
-# Optional items:
-changelog=
-    Version 3.3
-    - Added pyramid tiles mode for DEMs
-    - Added double-click zooming toward a point in the scene
-    - Improved camera clipping plane calculations
-    - Introduced MapControls as the default navigation controls
-    - Renamed "Resampling Method" group to "DEM Structure"
-    - Renamed "Bilinear Resampling" to "Simple" and "Use Original DEM Values" to "Tiles"
-
-    Version 3.2.1
-    - Fixed camera near and far plane distance calculation by ignoring the Z extent
-
-    Version 3.2
-    - Added support for previewing scenes in an external web browser, even when WebEngineView is unavailable
-    - Added support for saving scenes in three.js JSON format
-    - Added WebP as a texture image format
-    - Added a flat shading option for DEMs and some vector object types
-    - Added Simple, Metal, and Clay to the available materials
-    - Compressed DEM data before export
-    - Converted JavaScript files to TypeScript
-    - Removed map rotation setting from the scene base extent settings
-    - Removed the Edges and Quad Wireframe options from the DEM Properties dialog
-
-# tags are comma separated with spaces allowed
-tags=3D,terrain,web,DEM,glTF,AR,narrative,story,animation
-
+description=Live 3D terrain, geological cross-sections and vector data
+about=Live browser viewer linked to QGIS, with terrain, geological cross-section textures and vector data.
+    Derived from Qgis2threejs by Minoru Akagi. Styx3D focuses on a live external-browser workflow and standalone web, PNG and glTF/GLB exports.
+    Requires QGIS 4 with Python/Qt6 and a separate browser supporting WebGL2. QGIS 3 is not supported. No additional Python packages, accounts or API keys are required.
+    The live viewer uses a local HTTP/WebSocket server bound to 127.0.0.1; keep QGIS and the control window open. Bundled JavaScript libraries work offline; remote terrain or image URLs require network access.
+    Use a projected project CRS for geological cross-sections. Exported web scenes must be served over HTTP rather than opened as local files.
+version=0.1.3
+author=Richard Styron; original plugin by Minoru Akagi
+email=richard.h.styron@gmail.com
+homepage=https://github.com/cascadiaquakes/Styx3D#readme
+repository=https://github.com/cascadiaquakes/Styx3D
+tracker=https://github.com/cascadiaquakes/Styx3D/issues
 category=Web
-homepage=https://github.com/minorua/Qgis2threejs
-tracker=https://github.com/minorua/Qgis2threejs/issues
-repository=https://github.com/minorua/Qgis2threejs
-icon=web/Qgis2threejs.png
-experimental=False
-
-# deprecated flag (applies to the whole plugin, not just a single version
+tags=3D,geology,cross-section,terrain,DEM
+icon=web/styx3d_icon_128.png
+license=GPL-3.0-or-later
+changelog=0.1.3 - Use the Styx3D SVG toolbar/menu icon and 128-pixel PNG listing/browser icon. Complete release metadata and validate package contents.
+    0.1.2 - Rename the geological browser viewer to Styx3D; retain compatible scene settings and upstream attribution.
+server=False
+hasProcessingProvider=False
+experimental=True
 deprecated=False

@@ -56,7 +56,7 @@ export class MapLayer extends THREE.EventDispatcher {
 
 	clearObjects() {
 		this.objectGroup.traverse((obj) => {
-			if (obj.geometry) obj.geometry.dispose();
+			if ("geometry" in obj) (obj as THREE.Mesh).geometry.dispose();
 		});
 
 		this.materials.dispose();

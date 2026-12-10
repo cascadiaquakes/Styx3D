@@ -8,7 +8,6 @@
 *.log
 *.zip
 *.map
-package-lock.json
 pyrightconfig.json
 
 .venv/
@@ -25,3 +24,10 @@ web/src/schema/
 web/src/types/
 tests/cache/
 tests/output/
+
+*.gdvsettings
+!tests/**/*.gdvsettings
+
+.DS_Store
+__pycache__/
+tests/.texture-test.mjs

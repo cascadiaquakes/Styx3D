@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import os
-from qgis.PyQt.QtCore import QDir, QUrl
+from qgis.PyQt.QtCore import QDir, QUrl, QUrlQuery
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QFileDialog, QStyle
 from qgis.core import QgsApplication
 
 from .basic import pluginIconPath
-from ..conf import HELP_URL_BASE, PLUGIN_VERSION
+from ..conf import HELP_URL_BASE
 
 
 def openDirectory(dir_path):
@@ -32,11 +32,16 @@ def openUrl(url):
 
 
 def openHelp(queryString=""):
-    url = HELP_URL_BASE + "?version=" + PLUGIN_VERSION
-    if queryString:
-        url += "&" + queryString
-
-    return openUrl(QUrl(url))
+    url = QUrl(HELP_URL_BASE)
+    query = QUrlQuery(queryString)
+    dialog = query.queryItemValue("dlg")
+    query.removeAllQueryItems("dlg")
+    url.setQuery(query)
+    section = {"scene": "scene-settings", "dem": "dem-layer",
+               "vector": "vector-layer", "northarrow": "north-arrow-dialog"}.get(dialog)
+    if section:
+        url.setFragment(section)
+    return openUrl(url)
 
 
 def warningIcon():

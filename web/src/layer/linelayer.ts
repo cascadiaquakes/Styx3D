@@ -15,8 +15,6 @@ export class LineLayer extends VectorLayer {
 
     type = LayerType.Line;
 
-    origMtls?: Materials;
-
     BuilderFactory = {
         "Line": LineBuilder,
         "Thick Line": ThickLineBuilder,
@@ -28,125 +26,7 @@ export class LineLayer extends VectorLayer {
 
     declare properties: LineLayerProperties;
 
-    clearObjects() {
-        super.clearObjects();
-
-        if (this.origMtls) {
-            this.origMtls.dispose();
-            this.origMtls = undefined;
-        }
-    }
-
-    buildLabels(features) { }	// Line layer doesn't support label
-
-    /** prepare for growing line animation */
-    prepareAnimation(sequential: boolean) {
-
-        if (this.origMtls !== undefined) return;
-
-        const computeLineDistances = (obj) => {
-            if (obj.material.isLineDashedMaterial !== true) return;
-
-            obj.computeLineDistances();
-
-            const dists = obj.geometry.attributes.lineDistance.array;
-            obj.lineLength = dists[dists.length - 1];
-
-            for (let i = 0; i < dists.length; i++) {
-                dists[i] /= obj.lineLength;
-            }
-        }
-
-        this.origMtls = new Materials();
-        this.origMtls.array = this.materials.array;
-
-        this.materials.array = [];
-
-        if (sequential) {
-            for (const f of this.features) {
-                const m = f.objs[0].material;
-                let mtl;
-
-                if (m instanceof THREE.LineDashedMaterial) {
-                    mtl = m.clone();
-                    mtl.gapSize = 1;
-                }
-                else if (m instanceof THREE.LineBasicMaterial) {
-                    mtl = new THREE.LineDashedMaterial({
-                        color: m.color,
-                        opacity: m.opacity,
-                        gapSize: 1
-                    });
-                }
-                else {	// MeshLineMaterial
-                    mtl = new modules.meshline.MeshLineMaterial();
-                    mtl.color = m.color;
-                    mtl.opacity = m.opacity;
-                    mtl.lineWidth = m.lineWidth;
-                    mtl.dashArray = 2;
-                    mtl.transparent = true;
-                }
-
-                for (const obj of f.objs) {
-                    obj.material = mtl;
-                    computeLineDistances(obj);
-                }
-
-                this.materials.add(mtl);
-            }
-        }
-        else {
-            for (const origMtl of this.origMtls.array) {
-                let mtl = origMtl.mtl;
-
-                if (mtl instanceof THREE.LineDashedMaterial) {
-                    mtl.gapSize = 1;
-                }
-                else if (mtl instanceof THREE.LineBasicMaterial) {
-                    mtl = new THREE.LineDashedMaterial({
-                        color: mtl.color,
-                        opacity: mtl.opacity
-                    });
-                }
-                else {	// MeshLineMaterial
-                    mtl.dashArray = 2;
-                    mtl.transparent = true;
-                }
-
-                this.materials.add(mtl);
-            }
-
-            this.objectGroup.traverse((obj) => {
-                if (obj.userData.mtl === undefined || !("material" in obj)) return;
-
-                obj.material = this.materials.mtl(obj.userData.mtl.idx);
-                computeLineDistances(obj);
-            });
-        }
-    }
-
-    /** length: [0 - 1] */
-    setLineLength(length: number, featureIdx?: number) {
-        if (this.origMtls === undefined) return;
-
-        const setLength = (m) => {
-            if (m.isLineDashedMaterial) {
-                m.dashSize = length;
-            }
-            else { // MeshLineMaterial
-                m.uniforms.dashOffset.value = -length;
-            }
-        };
-
-        if (featureIdx === undefined) {
-            for (const { mtl } of this.materials.array) {
-                setLength(mtl);
-            }
-        }
-        else {
-            setLength(this.features[featureIdx].objs[0].material);
-        }
-    }
+    buildLabels(features) { }
 }
 
 

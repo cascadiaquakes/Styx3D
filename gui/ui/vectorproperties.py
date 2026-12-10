@@ -391,7 +391,7 @@ class Ui_VectorPropertiesWidget(object):
         self.radioButton_IntersectingFeatures.setText(_translate("VectorPropertiesWidget", "Features that intersect with the base extent of the scene"))
         self.checkBox_Clip.setText(_translate("VectorPropertiesWidget", "Clip geometries"))
         self.groupBox_Attribute.setTitle(_translate("VectorPropertiesWidget", "Attributes"))
-        self.checkBox_ExportAttrs.setText(_translate("VectorPropertiesWidget", "Export attributes"))
+        self.checkBox_ExportAttrs.setText(_translate("VectorPropertiesWidget", "Show attributes"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabFeature), _translate("VectorPropertiesWidget", "Features"))
         self.checkBox_Label.setText(_translate("VectorPropertiesWidget", "Show labels"))
         self.groupBox_Position.setTitle(_translate("VectorPropertiesWidget", "&Position"))
@@ -415,5 +415,5 @@ class Ui_VectorPropertiesWidget(object):
         self.checkBox_Visible.setText(_translate("VectorPropertiesWidget", "Visible on load"))
         self.checkBox_Clickable.setText(_translate("VectorPropertiesWidget", "Clickable"))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabOthers), _translate("VectorPropertiesWidget", "Others"))
-from Qgis2threejs.gui.propwidget import PropertyWidget
+from ..propwidget import PropertyWidget
 from qgis.gui import QgsColorButton, QgsFieldExpressionWidget
