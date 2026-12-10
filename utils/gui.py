@@ -5,11 +5,11 @@
 import os
 from qgis.PyQt.QtCore import QDir, QUrl, QUrlQuery
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
-from qgis.PyQt.QtWidgets import QFileDialog, QStyle
+from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox, QStyle
 from qgis.core import QgsApplication
 
-from .basic import pluginIconPath
-from ..conf import HELP_URL_BASE
+from .basic import pluginDir, pluginIconPath
+from ..conf import PLUGIN_NAME
 
 
 def openDirectory(dir_path):
@@ -32,11 +32,14 @@ def openUrl(url):
 
 
 def openHelp(queryString=""):
-    url = QUrl(HELP_URL_BASE)
+    path = pluginDir("web", "help", "guide", "index.html")
+    if not os.path.isfile(path):
+        QMessageBox.warning(None, PLUGIN_NAME,
+                            "The local usage guide is missing from this installation. Reinstall Styx3D.")
+        return False
+    url = QUrl.fromLocalFile(path)
     query = QUrlQuery(queryString)
     dialog = query.queryItemValue("dlg")
-    query.removeAllQueryItems("dlg")
-    url.setQuery(query)
     section = {"scene": "scene-settings", "dem": "dem-layer",
                "vector": "vector-layer", "northarrow": "north-arrow-dialog"}.get(dialog)
     if section:

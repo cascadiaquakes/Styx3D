@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+import re
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -101,6 +103,23 @@ class LiveViewerTest(unittest.TestCase):
         fresh.updateLayers()
         self.assertTrue(fresh.getLayer(f.section.id()).visible)
         self.assertFalse(fresh.getLayer(f.quakes.id()).visible)
+
+    def test_local_usage_guide_and_property_help(self):
+        from qgis.PyQt.QtWidgets import QAction
+        from Styx3D.utils.gui import openHelp
+        action = next(a for a in self.fixture.window.findChildren(QAction) if a.text() == 'Usage guide')
+        with patch('Styx3D.utils.gui.openUrl', return_value=True) as opened:
+            action.trigger()
+            url = opened.call_args[0][0]
+            self.assertTrue(url.isLocalFile())
+            guide = Path(url.toLocalFile())
+            self.assertTrue(guide.is_file())
+            ids = set(re.findall(r'id="([^"]+)"', guide.read_text(encoding='utf-8')))
+            for dialog in ('scene', 'dem', 'vector', 'northarrow'):
+                openHelp(f'dlg={dialog}&tab=1')
+                target = opened.call_args[0][0]
+                self.assertEqual(target.toLocalFile(), str(guide))
+                self.assertIn(target.fragment(), ids)
 
     def test_plugin_entry_point_and_unload(self):
         from unittest.mock import patch

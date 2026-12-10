@@ -112,6 +112,7 @@ class Q3DWindow(QMainWindow):
         group.triggered.connect(self.controlsChanged)
         action(view, 'Navigation widget', self.navStateChanged, self.settings.isNavigationEnabled())
         helpMenu = self.menuBar().addMenu('Help')
+        action(helpMenu, 'Usage guide', lambda: openHelp())
         action(helpMenu, 'Viewer controls', self.usage)
         action(helpMenu, 'About Styx3D', self.about)
         toolbar = self.addToolBar('Scene controls')

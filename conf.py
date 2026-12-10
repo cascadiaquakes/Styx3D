@@ -26,10 +26,6 @@ DEBUG_MODE = 0
 
 IS_TESTING = False                      # logger configuration
 
-# help
-HELP_URL_BASE = f"https://minorua.github.io/Qgis2threejs/docs/{UPSTREAM_VERSION}/Exporter.html"
-
-
 # default scene settings
 class DEF_SETS:
 

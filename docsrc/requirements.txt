@@ -1,0 +1,3 @@
+# Documentation build only; not a QGIS plugin dependency. Requires Python 3.12+.
+Sphinx==9.1.0
+alabaster==1.0.0

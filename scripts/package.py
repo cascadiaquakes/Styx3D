@@ -1,11 +1,14 @@
 """Package the current working tree as an installable, separately named QGIS plugin."""
 from pathlib import Path
+import json
 import zipfile
 
 from check_package import check_package
+from build_docs import check_documentation
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'Styx3D.zip'
+check_documentation()
 REQUIRED = ['web/js/dist/Styx3D.js', 'web/js/dist/preview.js', 'web/js/dist/browserbridge.js', 'web/js/dist/standalone.js']
 for name in REQUIRED:
     if not (ROOT / name).is_file():
@@ -26,5 +29,9 @@ with zipfile.ZipFile(OUTPUT, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         entry.create_system = 3
         entry.external_attr = 0o100644 << 16
         entry.compress_type = zipfile.ZIP_DEFLATED
-        archive.writestr(entry, path.read_bytes())
+        content = path.read_bytes()
+        if path == ROOT / 'web/help/guide/build.json':
+            # The source fingerprint belongs to CI, not the installed help.
+            content = (json.dumps({'version': json.loads(content)['version']}, indent=2) + '\n').encode('utf-8')
+        archive.writestr(entry, content)
 check_package(OUTPUT)

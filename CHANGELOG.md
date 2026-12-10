@@ -2,6 +2,9 @@
 
 ## Styx3D 0.1.3
 
+- Add a bundled offline usage guide built with Sphinx, local dialog help links,
+  and a separate documentation CI build with no QGIS runtime dependency.
+
 - Use Styx3D branding throughout the QGIS interface, browser viewer and exports.
 - Bake the toolbar SVG clipping into paths so Qt renders it correctly; retain
   the full source artwork and use the 128-pixel PNG in listings and the browser.

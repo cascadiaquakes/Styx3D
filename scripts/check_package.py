@@ -5,12 +5,15 @@ See https://plugins.qgis.org/docs/approval and /docs/publish.
 """
 import ast
 import configparser
+import json
 from pathlib import Path, PurePosixPath
 import re
 import struct
 import sys
 from urllib.parse import urlsplit
 import zipfile
+
+from build_docs import HTMLReferences, SECTIONS
 
 
 def check_package(filename):
@@ -46,6 +49,8 @@ def check_package(filename):
 
         for name in ('__init__.py', 'styx3d.py', 'metadata.txt', 'LICENSE', 'README.md', 'CHANGELOG.md',
                      'svg/styx3d_small.svg', 'web/styx3d_icon_128.png',
+                     'web/help/guide/index.html', 'web/help/guide/build.json',
+                     'web/help/guide/licenses/Sphinx.txt', 'web/help/guide/licenses/alabaster.txt',
                      'web/js/lib/three/LICENSE', 'web/js/lib/meshline/LICENSE',
                      'web/js/lib/proj4js/LICENSE.md', 'web/js/lib/3d-tiles-renderer/LICENSE'):
             require(prefix + name in names, f'Missing required asset: {name}')
@@ -78,6 +83,15 @@ def check_package(filename):
             require(len(png) >= 24 and png[:8] == b'\x89PNG\r\n\x1a\n'
                     and struct.unpack('>II', png[16:24]) == (128, 128),
                     'Listing icon must be the supplied 128 x 128 PNG')
+        guide = prefix + 'web/help/guide/'
+        if guide + 'index.html' in names and guide + 'build.json' in names:
+            build = json.loads(archive.read(guide + 'build.json'))
+            require(build == {'version': meta.get('version')},
+                    'Usage guide version differs or contains internal build metadata')
+            require(SECTIONS.issubset(HTMLReferences(archive.read(guide + 'index.html').decode('utf-8')).ids),
+                    'Usage guide is missing required sections')
+            require(not any(name.endswith(('.rst', '.doctree', '.pickle')) for name in names
+                            if name.startswith(guide)), 'Documentation build sources/caches in ZIP')
         readme = archive.read(prefix + 'README.md').decode('utf-8')
         for target in re.findall(r'!\[[^\]]*\]\(([^)]+)\)', readme):
             if '://' not in target:

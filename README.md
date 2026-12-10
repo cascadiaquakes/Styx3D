@@ -26,7 +26,9 @@ Z values. Polygon material settings provide **Texture Image** and
 
 ![Polygon texture settings](docs/images/texture-settings.png)
 
-**Help → Viewer controls** lists mouse and keyboard controls. Scene settings
+**Help → Usage guide** opens the complete local guide, including layer setup,
+textures, settings, controls, exports and troubleshooting. It works offline.
+**Help → Viewer controls** opens the quick mouse/keyboard reference. Scene settings
 save beside the project as `.gdvsettings`. The viewer provides PNG, GLB and glTF
 exports; **Viewer → Export web scene (ZIP)…** creates a standalone web viewer.
 

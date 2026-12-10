@@ -17,6 +17,7 @@ npm ci
 npm run typecheck
 npm test
 npm run build
+python3 scripts/build_docs.py
 QT_QPA_PLATFORM=offscreen python3 tests/test_live.py
 QT_QPA_PLATFORM=offscreen python3 tests/test_geometry.py
 npx playwright install chromium
@@ -36,9 +37,44 @@ Windows. `scripts/debugpy_OSGeo4W.py` is an optional developer debugger helper;
 its `debugpy` dependency is not needed by plugin users. `utils/debug.py` provides
 optional object-lifecycle diagnostics from the QGIS Python console.
 
+## Documentation
+
+The plugin usage guide lives in `docsrc/index.rst`. It describes using Styx3D;
+it is not a developer guide. Its controls tables reuse `web/help/MapControls.html`
+and `web/help/OrbitControls.html`, and its screenshot reuses `docs/images/`.
+Keep the guide aligned with the actual menus, supported layers and exports.
+
+Sphinx and Alabaster are documentation **build** dependencies only. Build the
+guide in a separate Python 3.12+ environment; QGIS itself is not required:
+
+```sh
+python3 -m venv .venv-docs
+.venv-docs/bin/python -m pip install -r docsrc/requirements.txt
+.venv-docs/bin/python scripts/build_docs.py
+```
+
+On Windows, use `.venv-docs\Scripts\python.exe` in place of
+`.venv-docs/bin/python`. To use the short `npm run docs` command or
+`scripts/local_build.sh`, activate this environment first so `python3` resolves
+to it. Alternatively, invoke each build command with its explicit Python path.
+Run QGIS integration tests with your separate QGIS Python environment.
+
+Open `web/help/guide/index.html` directly in a browser to preview it, including
+without a network connection. Generated HTML is ignored by Git; the plugin ZIP
+contains the HTML, CSS, JavaScript, images and applicable asset licenses.
+`python3 scripts/build_docs.py --check` verifies freshness, local links and help
+anchors without needing Sphinx installed. Packaging refuses missing or stale
+help. Source changes require rebuilding the guide before packaging. Source
+fingerprints stay in the CI artifact; only the guide version is included in
+the installed help metadata.
+
+CI builds the guide in its own Python job, then downloads the generated artifact
+into the QGIS jobs; Sphinx is not installed in the QGIS runtime. The same HTML
+output can later be deployed to a static host. No web deployment is configured.
+
 ## Packaging and validation
 
-`bash scripts/local_build.sh` checks types, rebuilds the viewer and creates
+`bash scripts/local_build.sh` checks types, rebuilds the viewer and usage guide, and creates
 `Styx3D.zip` from the **working tree**, including uncommitted changes. The
 packager validates the ZIP automatically; `npm run check:package` repeats those
 checks. Compiled Python, caches, obsolete viewer bundles, test inputs, source

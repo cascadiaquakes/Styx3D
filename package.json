@@ -9,7 +9,9 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "playwright test",
     "package": "python3 scripts/package.py",
-    "check:package": "python3 scripts/check_package.py"
+    "check:package": "python3 scripts/check_package.py",
+    "docs": "python3 scripts/build_docs.py",
+    "check:docs": "python3 scripts/build_docs.py --check"
   },
   "author": "Richard Styron",
   "license": "GPL-3.0-or-later",

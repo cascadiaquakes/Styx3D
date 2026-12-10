@@ -2,7 +2,8 @@
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for commands and QGIS environment configuration.
 
-- `test_live.py`: real QGIS builders, settings isolation and control window lifecycle.
+- `test_live.py`: real QGIS builders, settings isolation, local usage-guide links and control window lifecycle.
+- `docs.spec.mjs`: offline HTML guide, local images/styles, section links and desktop/mobile rendering.
 - `test_geometry.py`: projected polygon axes, scene origins and terrain height sampling (upstream issue #428).
 - `sectiontexture.test.mjs`: cross-section texture mapping in different directions.
 - `viewer.spec.mjs`: real QGIS controller → HTTP/WebSocket → Chromium → WebGL rendering, updates, reconnect, PNG/glTF/GLB downloads and standalone web archive rendering.
