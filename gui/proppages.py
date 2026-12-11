@@ -10,7 +10,8 @@ import re
 from qgis.PyQt.QtCore import Qt, QPoint, QSize
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QAction, QActionGroup, QCheckBox, QComboBox, QGroupBox, QLineEdit,
-    QListWidgetItem, QMenu, QMessageBox, QRadioButton, QSlider, QSpinBox, QToolTip, QWidget
+    QListWidgetItem, QMenu, QMessageBox, QRadioButton, QSlider, QSpinBox, QToolTip, QWidget,
+    QFormLayout, QVBoxLayout, QLabel
 )
 from qgis.PyQt.QtGui import QColor, QCursor, QIcon, QPixmap
 from qgis.core import Qgis, QgsApplication, QgsCoordinateTransform, QgsFieldProxyModel, QgsProject, QgsWkbTypes
@@ -397,6 +398,67 @@ class ScenePropertyPage(PropertyPage, Ui_ScenePropertiesWidget):
 
             extent = MapExtent(r.center(), r.width(), r.height())
             self.setExtent(extent)
+
+
+class RasterPropertyPage(PropertyPage):
+    """Controls for an independent georeferenced map surface."""
+
+    def __init__(self, parent, layer, settings):
+        super().__init__(parent, PAGE_DEM)
+        layout = QVBoxLayout(self)
+        description = QLabel("Display this raster using its QGIS styling, at a fixed elevation or draped over a selected DEM.")
+        description.setWordWrap(True)
+        layout.addWidget(description)
+        form = QFormLayout()
+        layout.addLayout(form)
+        self.lineEdit_Name = QLineEdit()
+        self.lineEdit_Name.setObjectName('lineEdit_Name')
+        self.lineEdit_Name.setPlaceholderText(layer.mapLayer.name())
+        self.extentMode = QComboBox()
+        self.extentMode.setObjectName('rasterExtentMode')
+        self.extentMode.addItem('Full raster extent', 'full')
+        self.extentMode.addItem('Clip to current QGIS view', 'view')
+        self.surface = QComboBox()
+        self.surface.setObjectName('rasterDemLayer')
+        self.surface.addItem('Fixed elevation', '')
+        for candidate in settings.layers():
+            if candidate.type == LayerType.DEM and candidate.mapLayer is not None:
+                self.surface.addItem('Drape over ' + candidate.name, candidate.layerId)
+        selected = layer.properties.get('rasterDemLayer')
+        if selected and self.surface.findData(selected) == -1:
+            self.surface.addItem('(Selected DEM is unavailable)', selected)
+        self.elevation = QLineEdit('0')
+        self.elevation.setObjectName('lineEdit_Altitude')
+        self.resolution = QSpinBox()
+        self.resolution.setObjectName('horizontalSlider_DEMSize')
+        self.resolution.setRange(1, 10)
+        self.resolution.setValue(2)
+        self.textureSize = QComboBox()
+        self.textureSize.setObjectName('comboBox_TextureSize')
+        for size in ('512', '1024', '2048', '4096'):
+            self.textureSize.addItem(size, size)
+        self.textureSize.setCurrentIndex(2)
+        self.opacity = QSpinBox()
+        self.opacity.setObjectName('spinBox_Opacity')
+        self.opacity.setRange(0, 100)
+        self.opacity.setValue(100)
+        self.opacity.setSuffix('%')
+        for label, widget in [('Name', self.lineEdit_Name), ('Extent', self.extentMode),
+                              ('Surface', self.surface), ('Elevation', self.elevation),
+                              ('Drape detail', self.resolution), ('Texture width', self.textureSize),
+                              ('Opacity', self.opacity)]:
+            form.addRow(label, widget)
+        self.registerPropertyWidgets([self.lineEdit_Name, self.extentMode, self.surface,
+                                      self.elevation, self.resolution, self.textureSize, self.opacity])
+        self.restoreProperties(layer.properties)
+        self.surface.currentIndexChanged.connect(self.surfaceChanged)
+        self.surfaceChanged()
+        layout.addStretch()
+
+    def surfaceChanged(self, _index=None):
+        draped = bool(self.surface.currentData())
+        self.elevation.setEnabled(not draped)
+        self.resolution.setEnabled(draped)
 
 
 class DEMPropertyPage(PropertyPage, Ui_DEMPropertiesWidget):

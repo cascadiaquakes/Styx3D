@@ -47,6 +47,11 @@ export class Material {
 
 		if (m.ds) opt.side = THREE.DoubleSide;
 		if (m.flat) opt.flatShading = true;
+		if (m.polygonOffset) {
+			opt.polygonOffset = true;
+			opt.polygonOffsetFactor = -1;
+			opt.polygonOffsetUnits = -1;
+		}
 		if (m.t) opt.transparent = true;
 
 		if (m.c !== undefined) opt.color = m.c;

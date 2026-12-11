@@ -17,7 +17,8 @@ from ..core.exportsettings import BuildDEMOptions
 class Q3DTreeView(QTreeView):
     """layer tree view"""
 
-    LAYER_GROUP_ITEMS = ((LayerType.DEM, "DEM"),
+    LAYER_GROUP_ITEMS = ((LayerType.RASTER, "Raster maps"),
+                         (LayerType.DEM, "DEM"),
                          (LayerType.POINT, "Point"),
                          (LayerType.LINESTRING, "Line"),
                          (LayerType.POLYGON, "Polygon"))

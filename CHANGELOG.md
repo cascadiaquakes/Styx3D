@@ -2,6 +2,13 @@
 
 ## Styx3D 0.1.4
 
+- Add independent Raster maps with full-extent/view-clipping controls, fixed
+  elevation or explicit DEM draping, and QGIS styling. Reference planes are
+  created only by an explicit Add flat plane action.
+
+- Limit resampled terrain and map textures to the source raster extent instead
+  of extending them across a larger scene.
+
 - Embed scene settings in the QGIS project and save them with Save Project.
   Remove sidecar settings files, import/export dialogs and upstream settings
   compatibility.

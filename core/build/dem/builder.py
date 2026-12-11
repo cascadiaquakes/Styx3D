@@ -369,6 +369,8 @@ class DEMLayerBuilder(LayerBuilderBase):
 
         base_grid_seg = self.settings.demGridSegments(self.layer.layerId)
 
+        raster_extent = self._rasterExtent()
+
         # clipping
         clip_geometry = None
         clipping = self.properties.get("radioButton_ClipPolygon")
@@ -404,6 +406,19 @@ class DEMLayerBuilder(LayerBuilderBase):
                 grid_seg = QSize(max(1, base_grid_seg.width() // roughness),
                                  max(1, base_grid_seg.height() // roughness))
 
+            if raster_extent is not None:
+                rect = extent.unrotatedRect().intersect(raster_extent)
+                if rect.isEmpty():
+                    continue
+                # Keep the requested sampling density, but build both terrain
+                # and map textures only over the raster's actual coverage.
+                step = roughness if is_center else 1
+                grid_seg = QSize(
+                    max(step, math.ceil(grid_seg.width() * rect.width() / extent.width() / step) * step),
+                    max(step, math.ceil(grid_seg.height() * rect.height() / extent.height() / step) * step)
+                )
+                extent = MapExtent.fromRect(rect)
+
             yield ContentIdTask.fromBlockIndex(self.layer, blockIndex)
 
             # material builder
@@ -435,6 +450,12 @@ class DEMLayerBuilder(LayerBuilderBase):
                 yield BuildTask(demBuilder)
 
             self.progress(i + 1, size2)
+
+    def _rasterExtent(self):
+        if self.layer.mapLayer is None:
+            return None
+        transform = QgsCoordinateTransform(self.layer.mapLayer.crs(), self.settings.crs, QgsProject.instance())
+        return transform.transformBoundingBox(self.layer.mapLayer.extent())
 
     def buildTile(self, url, level, x, y, onlyMaterial=False):
         """

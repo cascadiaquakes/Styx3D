@@ -7,7 +7,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (QAction, QActionGroup, QComboBox, QDialog,
     QDialogButtonBox, QFileDialog, QMainWindow, QMessageBox, QProgressBar)
 from qgis.core import QgsProject, QgsApplication
-from .proppages import ScenePropertyPage, DEMPropertyPage, VectorPropertyPage
+from .proppages import ScenePropertyPage, DEMPropertyPage, VectorPropertyPage, RasterPropertyPage
 from .ui.propertiesdialog import Ui_PropertiesDialog
 from .treeview import Q3DTreeView
 from .webview.webbrowserproxy import Q3DWebBrowserProxy
@@ -210,6 +210,7 @@ class Q3DWindow(QMainWindow):
     def loadIcons(self):
         self.icons = {
             LayerType.DEM: QgsApplication.getThemeIcon("mIconRaster.svg"),
+            LayerType.RASTER: QgsApplication.getThemeIcon("mIconRaster.svg"),
             LayerType.POINT: QgsApplication.getThemeIcon("mIconPointLayer.svg"),
             LayerType.LINESTRING: QgsApplication.getThemeIcon("mIconLineLayer.svg"),
             LayerType.POLYGON: QgsApplication.getThemeIcon("mIconPolygonLayer.svg")
@@ -512,7 +513,10 @@ class PropertiesDialog(QDialog):
 
     def setLayer(self, layer):
         self.layer = layer.clone()      # create a copy of Layer object
-        if self.layer.type == LayerType.DEM:
+        if self.layer.type == LayerType.RASTER:
+            self.page = RasterPropertyPage(self, self.layer, self.settings)
+
+        elif self.layer.type == LayerType.DEM:
             self.page = DEMPropertyPage(self, self.layer, self.settings, self.qgisIface.mapCanvas().mapSettings())
 
         else:
@@ -543,7 +547,7 @@ class PropertiesDialog(QDialog):
             case QDialogButtonBox.ButtonRole.HelpRole:
                 pageName = type(self.page).__name__.replace("PropertyPage", "").lower()
                 tab = self.page.tabWidget.currentIndex() if hasattr(self.page, "tabWidget") else ""
-                openHelp(f"dlg={pageName}&tab={tab}")
+                openHelp("dlg=raster" if isinstance(self.page, RasterPropertyPage) else f"dlg={pageName}&tab={tab}")
 
     def showLayerProperties(self, layer, tab=0):
         self.setLayerDialogTitle(layer)

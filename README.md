@@ -22,6 +22,10 @@ Keep QGIS open while using the live viewer. Closing the control window hides
 it without disconnecting the browser; use **Layers & scene settings (QGIS)**
 to reopen it. **Viewer → End viewer session** stops the live session.
 
+Geologic maps appear under **Raster maps** with their own finite footprint,
+full-extent/view-clipping options, and a choice of fixed elevation or DEM draping.
+Reference planes are added explicitly through **Scene → Add flat plane**.
+
 For geological cross-sections, use a projected project CRS and polygons with
 Z values. Polygon material settings provide **Texture Image** and
 **Reverse UV Mapping** controls:

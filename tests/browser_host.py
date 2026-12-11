@@ -10,6 +10,11 @@ from qgis.PyQt.QtCore import Qt
 app = QgsApplication([], False)
 app.initQgis()
 fixture = Fixture()
+fixture.add_map_raster()
+# A wider scene must not stretch the smaller GeoTIFF terrain to its edges.
+from qgis.core import QgsRectangle
+fixture.iface.canvas.setExtent(QgsRectangle(499930, 5999930, 500170, 6000170))
+fixture.settings.setMapSettings(fixture.iface.canvas.mapSettings())
 from Styx3D.core.export.export import export_web
 import zipfile
 export_path = Path(sys.argv[1]).parent / 'web-export'
@@ -43,6 +48,10 @@ def handle_command():
         window.reloadPage()
     elif command['action'] == 'hideAll':
         window.ui.treeView.uncheckAll()
+    elif command['action'] == 'drapeMap':
+        layer = fixture.settings.getLayer(fixture.map_raster.id()).clone()
+        layer.properties['rasterDemLayer'] = fixture.terrain.id()
+        window.updateLayerProperties(layer)
     elif command['action'] == 'reverse':
         layer = fixture.settings.getLayer(fixture.section.id()).clone()
         layer.properties['mtlWidget1']['checkBox'] = True

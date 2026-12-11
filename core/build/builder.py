@@ -14,6 +14,7 @@ from ..exportsettings import BuildDEMOptions, ExportSettings, Layer
 from .exceptions import BuilderError
 from .datamanager.image import ImageManager
 from .dem.builder import DEMLayerBuilder
+from .raster import RasterLayerBuilder
 from .vector.builder import VectorLayerBuilder
 from ...utils.basic import noop
 from ...utils.js import int_color
@@ -22,6 +23,7 @@ from ...utils.logging import logger
 
 LayerBuilderFactory = {
     LayerType.DEM: DEMLayerBuilder,
+    LayerType.RASTER: RasterLayerBuilder,
     LayerType.POINT: VectorLayerBuilder,
     LayerType.LINESTRING: VectorLayerBuilder,
     LayerType.POLYGON: VectorLayerBuilder

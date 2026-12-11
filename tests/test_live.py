@@ -37,6 +37,120 @@ class LiveViewerTest(unittest.TestCase):
         self.assertEqual(len(geometry['indices']), 6)
         self.assertTrue(any(d['type'] == 'layer' and d['properties']['type'] == 'dem' for d in data))
 
+    def test_simple_terrain_stops_at_raster_extent(self):
+        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsRectangle
+        f = self.fixture
+        source_rect = f.terrain.extent()
+        cases = [
+            ('larger scene', 'EPSG:25832', QgsRectangle(499900, 5999900, 500200, 6000200), False),
+            ('partial overlap', 'EPSG:25832', QgsRectangle(500050, 6000050, 500200, 6000200), False),
+            ('surrounding blocks', 'EPSG:25832', QgsRectangle(500020, 6000020, 500080, 6000080), True),
+            ('reprojected', 'EPSG:3857', None, False),
+        ]
+        for name, crs, scene_rect, surrounding in cases:
+            with self.subTest(name=name):
+                settings = f.settings.clone()
+                settings.setCrs(QgsCoordinateReferenceSystem(crs))
+                transform = QgsCoordinateTransform(f.terrain.crs(), settings.crs, QgsProject.instance())
+                raster_rect = transform.transformBoundingBox(source_rect)
+                if scene_rect is None:
+                    scene_rect = QgsRectangle(raster_rect)
+                    scene_rect.scale(3)
+                settings.setSceneProperties({
+                    'radioButton_FixedExtent': True,
+                    'lineEdit_CenterX': str(scene_rect.center().x()),
+                    'lineEdit_CenterY': str(scene_rect.center().y()),
+                    'lineEdit_Width': str(scene_rect.width()),
+                    'lineEdit_Height': str(scene_rect.height()),
+                })
+                layer = settings.getLayer(f.terrain.id())
+                layer.properties.update({'radioButton_Tiles': False, 'radioButton_Pyramid': False,
+                                         'checkBox_Tiles': surrounding, 'spinBox_Size': 5,
+                                         'spinBox_Roughening': 2})
+                # Material rendering is covered by the real browser test.
+                layer.properties['materials'][0]['type'] = 3
+                builder = ThreeJSBuilder(None)
+                builder.buildScene(settings)
+                messages, failures = [], []
+                builder.dataReady.connect(messages.append)
+                builder.taskFailed.connect(lambda name, error: failures.append((name, error)))
+                builder.buildLayerSlot(layer, None, settings)
+                self.assertEqual(failures, [])
+                grids = [d['geometry']['grid'] for d in messages if d.get('geometry', {}).get('grid')]
+                self.assertTrue(grids)
+                for grid in grids:
+                    extent = grid['extent']
+                    for x in (extent['cx'] - extent['width'] / 2, extent['cx'] + extent['width'] / 2):
+                        self.assertGreaterEqual(x, raster_rect.xMinimum() - 1e-7)
+                        self.assertLessEqual(x, raster_rect.xMaximum() + 1e-7)
+                    for y in (extent['cy'] - extent['height'] / 2, extent['cy'] + extent['height'] / 2):
+                        self.assertGreaterEqual(y, raster_rect.yMinimum() - 1e-7)
+                        self.assertLessEqual(y, raster_rect.yMaximum() + 1e-7)
+                if name == 'larger scene':
+                    self.assertAlmostEqual(grids[0]['extent']['width'], source_rect.width())
+                    self.assertAlmostEqual(grids[0]['extent']['height'], source_rect.height())
+                if name == 'partial overlap':
+                    self.assertAlmostEqual(grids[0]['extent']['width'], 80)
+                    self.assertAlmostEqual(grids[0]['extent']['height'], 80)
+                if surrounding:
+                    self.assertLess(len(grids), 25, 'Blocks outside the raster must be skipped')
+
+    def test_raster_maps_have_independent_extent_and_surface(self):
+        import base64
+        import struct
+        import zlib
+        from qgis.core import QgsRectangle
+        from Styx3D.core.const import LayerType
+        from Styx3D.core.build.raster import RasterLayerBuilder
+        from Styx3D.core.build.datamanager.image import ImageManager
+        from Styx3D.gui.proppages import RasterPropertyPage
+        from Styx3D.gui.window import PropertiesDialog
+        f = self.fixture
+        layer = f.add_map_raster()
+        self.assertEqual(layer.type, LayerType.RASTER)
+        self.assertFalse(any(l.layerId.startswith('fp:') for l in f.settings.layers()))
+        dialog = PropertiesDialog(f.window, f.settings, f.iface)
+        dialog.setLayer(layer)
+        self.assertIsInstance(dialog.page, RasterPropertyPage)
+        self.assertEqual(dialog.page.properties()['rasterExtentMode'], 'full')
+        self.assertEqual(dialog.page.properties()['rasterDemLayer'], '')
+        dialog.close()
+        # A smaller view should not crop the map unless explicitly requested.
+        canvas = f.iface.canvas
+        canvas.setExtent(QgsRectangle(500030, 6000030, 500070, 6000070))
+        f.settings.setMapSettings(canvas.mapSettings())
+
+        def build_grid():
+            builder = RasterLayerBuilder(layer, f.settings, ImageManager(f.settings.mapSettings))
+            messages = list(builder.buildContents())
+            grid = next(m['geometry']['grid'] for m in messages if 'geometry' in m)
+            data = grid['array']
+            values = base64.b64decode(data['data'])
+            if data['compressed']:
+                values = zlib.decompress(values)
+            return grid, struct.unpack('<' + 'f' * (len(values) // 4), values)
+
+        layer.properties['lineEdit_Altitude'] = '12.5'
+        grid, values = build_grid()
+        self.assertEqual(grid['extent']['width'], 80)
+        self.assertEqual(grid['extent']['height'], 60)
+        self.assertEqual(set(values), {12.5}, 'RGB values must never become elevations')
+        layer.properties['rasterExtentMode'] = 'view'
+        grid, _ = build_grid()
+        self.assertLess(grid['extent']['width'], 80)
+        self.assertLess(grid['extent']['height'], 60)
+        layer.properties['rasterExtentMode'] = 'full'
+        layer.properties['rasterDemLayer'] = f.terrain.id()
+        grid, values = build_grid()
+        nodata = struct.unpack('<f', base64.b64decode(grid['nodata']['data']))[0]
+        valid = [z for z in values if z != nodata]
+        self.assertTrue(valid)
+        self.assertEqual(set(valid), {5}, 'The chosen DEM must supply heights')
+        layer.properties['rasterDemLayer'] = 'missing-dem'
+        from Styx3D.core.build.exceptions import BuilderError
+        with self.assertRaises(BuilderError):
+            build_grid()
+
     def test_project_settings_round_trip_without_sidecars(self):
         from qgis.PyQt.QtXml import QDomDocument
         f = self.fixture

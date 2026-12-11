@@ -40,7 +40,7 @@ def openHelp(queryString=""):
     url = QUrl.fromLocalFile(path)
     query = QUrlQuery(queryString)
     dialog = query.queryItemValue("dlg")
-    section = {"scene": "scene-settings", "dem": "dem-layer",
+    section = {"scene": "scene-settings", "dem": "dem-layer", "raster": "raster-maps",
                "vector": "vector-layer", "northarrow": "north-arrow-dialog"}.get(dialog)
     if section:
         url.setFragment(section)

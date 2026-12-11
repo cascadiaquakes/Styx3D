@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "web/help/guide"
 SECTIONS = {"getting-started", "dem-layer", "vector-layer", "cross-sections",
-            "scene-settings", "north-arrow-dialog", "controls", "settings",
+            "scene-settings", "raster-maps", "north-arrow-dialog", "controls", "settings",
             "exports", "troubleshooting"}
 
 

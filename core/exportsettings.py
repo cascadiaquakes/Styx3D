@@ -15,7 +15,7 @@ from .mapextent import MapExtent
 from .mapto3d import MapTo3D
 from .build.dem.demprovider import FlatDEMProvider, GDALDEMProvider     # QGISRasterDEMProvider
 from ..conf import DEF_SETS
-from ..utils.basic import createUid, parseFloat
+from ..utils.basic import parseFloat
 from ..utils.logging import logger
 from ..utils.qgis import getLayersInProject, layerTypeFromMapLayer
 
@@ -365,6 +365,7 @@ class ExportSettings:
             if layer:
                 # update layer and layer name
                 layer.mapLayer = mapLayer
+                layer.type = layerType
                 layer.name = layer.properties.get("lineEdit_Name") or mapLayer.name()
             else:
                 layer = Layer.fromQgsMapLayer(mapLayer)
@@ -376,14 +377,8 @@ class ExportSettings:
                     layer.visible = False
                 layers.append(layer)
 
-        # Additional flat planes
-        if len(self.layers()):
-            layers += [lyr for lyr in self.layers() if lyr.layerId.startswith("fp:")]
-
-        else:
-            layerId = "fp:" + createUid()
-            layer = Layer(layerId, "Flat Plane", LayerType.DEM, visible=False)
-            layers.append(layer)
+        # Reference planes exist only when the user explicitly adds them.
+        layers += [lyr for lyr in self.layers() if lyr.layerId.startswith("fp:")]
 
         # renumber jsLayerId
         self.nextJsLayerId = 0

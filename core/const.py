@@ -11,6 +11,7 @@ class LayerType:
     LINESTRING = 2
     POLYGON = 3
     POINTCLOUD = 4
+    RASTER = 5
 
 
 class DEMMtlType:

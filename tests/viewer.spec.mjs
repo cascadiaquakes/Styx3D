@@ -48,7 +48,7 @@ test('terrain, cross-section texture, earthquakes, refresh and reconnect', async
     await expect.poll(() => page.evaluate(() => {
       if (!globalThis.app?.scene) return [];
       return Object.values(app.scene.mapLayers).filter(l => l.objectGroup.children.length).map(l => l.properties.name).sort();
-    }), { timeout: 30000 }).toEqual(['Cross-section', 'Earthquakes', 'Topography']);
+    }), { timeout: 30000 }).toEqual(['Cross-section', 'Earthquakes', 'Geologic map', 'Topography']);
     await page.waitForFunction(() => !preview.isDataLoading && !app.loadingManager.isLoading);
   };
   await loaded().catch(e => { throw new Error(e.message + '\n' + output + '\n' + errors.join('\n')); });
@@ -67,12 +67,17 @@ test('terrain, cross-section texture, earthquakes, refresh and reconnect', async
     mesh.geometry.computeBoundingBox();
     const bounds = mesh.geometry.boundingBox;
     const origin = app.scene.userData.origin;
+    const terrain = Object.values(app.scene.mapLayers).find(l => l.properties.name === 'Topography').boundingBox();
+    const map = Object.values(app.scene.mapLayers).find(l => l.properties.name === 'Geologic map').boundingBox();
     app.render(true);
     const gl = app.renderer.getContext();
     const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
     gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     return {
       uv, textureWidth: mesh.material.map.image.width,
+      mapBounds: [map.min.x + origin.x, map.min.y + origin.y, map.max.x + origin.x, map.max.y + origin.y],
+      terrainMin: [terrain.min.x + origin.x, terrain.min.y + origin.y],
+      terrainMax: [terrain.max.x + origin.x, terrain.max.y + origin.y],
       worldMin: bounds.min.toArray().map((n, i) => n + [origin.x, origin.y, origin.z][i]),
       worldMax: bounds.max.toArray().map((n, i) => n + [origin.x, origin.y, origin.z][i]),
       triangles: app.renderer.info.render.triangles,
@@ -82,6 +87,12 @@ test('terrain, cross-section texture, earthquakes, refresh and reconnect', async
     };
   });
   expect(result.textureWidth).toBe(32);
+  expect(result.mapBounds).toEqual([500010, 6000010, 500090, 6000070]);
+  expect(result.terrainMin[0]).toBeGreaterThanOrEqual(499970);
+  expect(result.terrainMin[1]).toBeGreaterThanOrEqual(5999970);
+  expect(result.terrainMax[0]).toBeLessThanOrEqual(500130);
+  expect(result.terrainMax[1]).toBeLessThanOrEqual(6000130);
+  expect(result.terrainMax[0] - result.terrainMin[0]).toBeGreaterThan(140);
   expect(result.worldMin).toEqual([500000, 6000020, 0]);
   expect(result.worldMax).toEqual([500100, 6000020, 60]);
   expect(result.uv.every(Number.isFinite)).toBe(true);
@@ -113,6 +124,14 @@ test('terrain, cross-section texture, earthquakes, refresh and reconnect', async
     layer.objectGroup.traverse(obj => { if (obj.isMesh) mesh = obj; });
     return mesh ? Array.from(mesh.geometry.attributes.uv.array) : [];
   });
+  command('drapeMap');
+  await expect.poll(() => page.evaluate(() => {
+    const layer = Object.values(app.scene.mapLayers).find(l => l.properties.name === 'Geologic map');
+    const bounds = layer.boundingBox();
+    let offset = false;
+    layer.objectGroup.traverse(obj => { if (obj.isMesh) offset = obj.material.polygonOffset; });
+    return { elevation: bounds.min.z + app.scene.userData.origin.z, offset };
+  })).toEqual({ elevation: 5, offset: true });
   command('hide');
   await expect.poll(sectionUV).toEqual([]);
   command('show');
@@ -151,7 +170,7 @@ test('terrain, cross-section texture, earthquakes, refresh and reconnect', async
   standalone.on('pageerror', e => errors.push(e.message));
   standalone.on('websocket', () => errors.push('Export unexpectedly opened a WebSocket'));
   await standalone.goto(`http://127.0.0.1:${staticServer.address().port}/`);
-  await expect.poll(() => standalone.evaluate(() => Object.values(globalThis.app?.scene?.mapLayers || {}).map(l => l.properties.name).sort())).toEqual(['Cross-section', 'Earthquakes', 'Topography']);
+  await expect.poll(() => standalone.evaluate(() => Object.values(globalThis.app?.scene?.mapLayers || {}).map(l => l.properties.name).sort())).toEqual(['Cross-section', 'Earthquakes', 'Geologic map', 'Topography']);
   await standalone.waitForFunction(() => !app.loadingManager.isLoading);
   expect(await standalone.evaluate(() => {
     let mesh;

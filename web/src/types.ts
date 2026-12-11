@@ -116,6 +116,7 @@ export interface MaterialImageData {
 }
 
 interface MaterialDataBase<T extends MaterialType> {
+    polygonOffset?: boolean;
     type: T;
     c?: number;         // color
     o?: number;         // opacity

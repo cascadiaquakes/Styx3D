@@ -96,6 +96,25 @@ class Fixture:
         self.failures = []
         self.window.controller.builder.taskFailed.connect(lambda name, error: self.failures.append((name, error)))
 
+    def add_map_raster(self):
+        from osgeo import gdal, osr
+        path = self.path / 'geologic-map.tif'
+        dataset = gdal.GetDriverByName('GTiff').Create(str(path), 8, 6, 3, gdal.GDT_Byte)
+        dataset.SetGeoTransform([500010, 10, 0, 6000070, 0, -10])
+        srs = osr.SpatialReference(); srs.ImportFromEPSG(25832)
+        dataset.SetProjection(srs.ExportToWkt())
+        for band, value in enumerate((210, 70, 90), 1):
+            dataset.GetRasterBand(band).Fill(value)
+        dataset = None
+        self.map_raster = QgsRasterLayer(str(path), 'Geologic map')
+        assert self.map_raster.isValid()
+        QgsProject.instance().addMapLayer(self.map_raster)
+        canvas = self.iface.canvas
+        canvas.setLayers([self.map_raster] + canvas.layers())
+        self.settings.setMapSettings(canvas.mapSettings())
+        self.window.refreshLayers()
+        return self.settings.getLayer(self.map_raster.id())
+
     def close(self):
         # Closing controls only hides them; explicitly release test resources.
         if not sip.isdeleted(self.window):

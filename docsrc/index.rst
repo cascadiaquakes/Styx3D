@@ -52,7 +52,9 @@ Terrain
 
 Styx3D treats single-band, GDAL-backed raster layers as elevation models.
 The raster's cell values supply elevation; its map colors do not define height.
-An ordinary multiband image can be used as a map texture rather than as a DEM.
+Terrain stops at the raster's extent even when the scene is larger. Where the
+scene and raster overlap only partly, only the overlapping area is displayed.
+Multiband images and paletted maps appear separately under **Raster maps**.
 
 Double-click the terrain layer in the control window. Under **DEM Structure**,
 choose the level of detail appropriate to the data:
@@ -72,6 +74,32 @@ the terrain mesh rather than the source raster.
 
 Use **Scene → Add flat plane** when a horizontal reference surface is sufficient.
 It does not replace the elevations in your source data.
+
+.. _raster-maps:
+
+Raster maps
+-----------
+
+Georeferenced color images, including geologic maps, appear as independent
+layers under **Raster maps**. Enable the raster itself; no reference plane is
+needed. Its QGIS styling and transparency are preserved.
+
+Double-click the raster to choose:
+
+* **Extent → Full raster extent** displays the complete georeferenced image,
+  even if it extends outside the current QGIS view. This is the default.
+* **Extent → Clip to current QGIS view** displays only the part inside the map
+  canvas. Refreshing the scene after panning or zooming updates the clipping.
+* **Surface → Fixed elevation** places the map at an editable elevation,
+  defaulting to zero. Image pixel values never become elevations.
+* **Surface → Drape over …** follows the selected DEM, whether or not the DEM
+  itself is enabled in the viewer. Only the area covered by both datasets is
+  displayed. **Drape detail** controls the sampled terrain resolution.
+
+**Texture width** controls image resolution; **Opacity** controls the map's
+transparency. **Scene → Add flat plane** is a separate, explicit action for
+adding a reference surface. If an existing project has a map-textured Flat Plane,
+disable it and enable the corresponding raster under **Raster maps** instead.
 
 .. _vector-layer:
 

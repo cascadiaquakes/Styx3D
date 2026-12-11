@@ -32,7 +32,7 @@ def getDEMLayersInProject():
     layers = []
     for layer in getLayersInProject():
         if layer.type() == Qgis.LayerType.Raster:
-            if layer.providerType() == "gdal" and layer.bandCount() == 1:
+            if layerTypeFromMapLayer(layer) == LayerType.DEM:
                 layers.append(layer)
     return layers
 
@@ -88,8 +88,10 @@ def layerTypeFromMapLayer(mapLayer):
     """mapLayer: QgsMapLayer sub-class object"""
     match mapLayer.type():
         case Qgis.LayerType.Raster:
-            if mapLayer.providerType() == "gdal" and mapLayer.bandCount() == 1:
-                return LayerType.DEM
+            if mapLayer.providerType() == "gdal":
+                if mapLayer.bandCount() == 1 and mapLayer.renderer().type() != "paletted":
+                    return LayerType.DEM
+                return LayerType.RASTER
 
         case Qgis.LayerType.Vector:
             return {
