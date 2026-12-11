@@ -247,18 +247,6 @@ Use **Save PNG** in the browser toolbar. The image captures the rendered 3D
 canvas at its current resolution. HTML labels, popups and panels are not part
 of that canvas capture. Browser download settings determine the destination.
 
-GLB or glTF model
-~~~~~~~~~~~~~~~~~
-
-Use **Save GLB** or **Save glTF** in the browser toolbar. These contain the
-visible, currently loaded layer geometry and textures. GLB is a binary file;
-the glTF export embeds its buffers and textures in one JSON file.
-
-Model coordinates are local to the scene origin, rather than a complete GIS
-coordinate-reference-system description. The model includes the scene's vertical
-exaggeration. Pyramid terrain contributes the tiles currently loaded in the
-browser; use web-scene export when you need the complete configured terrain.
-
 Standalone web scene
 ~~~~~~~~~~~~~~~~~~~~
 

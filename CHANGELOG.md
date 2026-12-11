@@ -10,6 +10,9 @@
 
 ## Styx3D 0.1.3
 
+- Fall back to the QGIS polygon fill color when a texture image is missing or
+  unreadable, instead of exporting an empty texture that renders black.
+
 - Add a bundled offline usage guide built with Sphinx, local dialog help links,
   and a separate documentation CI build with no QGIS runtime dependency.
 

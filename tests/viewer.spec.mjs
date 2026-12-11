@@ -90,23 +90,17 @@ test('terrain, cross-section texture, earthquakes, refresh and reconnect', async
   expect(result.nonempty).toBe(true);
   expect(result.exportPresent).toBe(true);
   expect(result.animationPresent).toBe(false);
-  // Downloads must contain actual geometry, embedded textures and image pixels.
-  for (const format of ['png', 'glb', 'gltf']) {
+  // The toolbar offers PNG capture.
+  await expect(page.locator('[data-export="glb"], [data-export="gltf"]')).toHaveCount(0);
+  for (const format of ['png']) {
     const downloading = page.waitForEvent('download');
     await page.locator(`[data-export="${format}"]`).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toBe(`Styx3D.${format}`);
     const bytes = readFileSync(await download.path());
     expect(bytes.length).toBeGreaterThan(100);
-    if (format === 'png') {
-      expect(bytes.subarray(1, 4).toString()).toBe('PNG');
-      expect(bytes.readUInt32BE(16)).toBe(960);
-    } else {
-      const model = format === 'gltf' ? JSON.parse(bytes.toString()) : JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
-      expect(model.meshes.length).toBeGreaterThan(0);
-      expect(model.images.length).toBeGreaterThan(0);
-      if (format === 'glb') expect(bytes.subarray(0, 4).toString()).toBe('glTF');
-    }
+    expect(bytes.subarray(1, 4).toString()).toBe('PNG');
+    expect(bytes.readUInt32BE(16)).toBe(960);
   }
   const command = (action) => {
     const path = join(temp, 'ready.command');

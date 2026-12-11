@@ -51,6 +51,33 @@ class LiveViewerTest(unittest.TestCase):
         self.assertEqual(saved.getLayer(f.section.id()).properties['mtlWidget0'], f.settings.getLayer(f.section.id()).properties['mtlWidget0'])
         self.assertEqual(upstream.read_text(), 'upstream settings must be untouched')
 
+    def test_polygon_without_readable_texture_uses_qgis_fill(self):
+        from qgis.core import QgsFillSymbol
+        f = self.fixture
+        f.section.renderer().setSymbol(QgsFillSymbol.createSimple({'color': '#82b76c'}))
+        f.section.setOpacity(0.6)
+        layer = f.settings.getLayer(f.section.id())
+        not_image = f.path / 'not-an-image.png'
+        not_image.write_text('This is not an image')
+        paths = ['', '   ', str(f.path / 'missing.png'), str(f.path), str(not_image)]
+        for path in paths:
+            with self.subTest(path=path):
+                layer.properties['mtlWidget0']['editText'] = repr(path)
+                builder = ThreeJSBuilder(None)
+                builder.buildScene(f.settings)
+                data, failures = [], []
+                builder.dataReady.connect(data.append)
+                builder.taskFailed.connect(lambda name, error: failures.append((name, error)))
+                builder.buildLayerSlot(layer, None, f.settings)
+                self.assertEqual(failures, [])
+                exported = next(d for d in data if d['type'] == 'layer')
+                material = exported['body']['materials'][0]
+                self.assertEqual(material['c'], 0x82b76c)
+                self.assertAlmostEqual(material['o'], 0.6)
+                self.assertNotIn('image', material)
+                block = next(d for d in data if d['type'] == 'block')
+                self.assertNotIn('autoUV', block['features'][0]['geom'])
+
     def test_browser_exports_without_removed_backends(self):
         f = self.fixture
         from qgis.PyQt.QtWidgets import QAction

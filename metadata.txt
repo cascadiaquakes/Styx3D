@@ -4,7 +4,7 @@ qgisMinimumVersion=4.0
 qgisMaximumVersion=4.99
 description=Live 3D terrain, geological cross-sections and vector data
 about=Live browser viewer linked to QGIS, with terrain, geological cross-section textures and vector data.
-    Derived from Qgis2threejs by Minoru Akagi. Styx3D focuses on a live external-browser workflow and standalone web, PNG and glTF/GLB exports.
+    Derived from Qgis2threejs by Minoru Akagi. Styx3D focuses on a live external-browser workflow and standalone web and PNG exports.
     Requires QGIS 4 with Python/Qt6 and a separate browser supporting WebGL2. QGIS 3 is not supported. No additional Python packages, accounts or API keys are required.
     The live viewer uses a local HTTP/WebSocket server bound to 127.0.0.1; keep QGIS open. Closing the control window hides it without stopping the live viewer. Bundled JavaScript libraries work offline; remote terrain or image URLs require network access.
     Use a projected project CRS for geological cross-sections. Exported web scenes must be served over HTTP rather than opened as local files.

@@ -3,10 +3,15 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # begin: 2014-01-11
 
+import os
+
+from qgis.PyQt.QtGui import QImageReader
+
 from ..datamanager.material import MaterialManager, MaterialType
 from ...const import LayerType, PropertyID as PID
 from ...geometry import PolygonGeometry, TINGeometry
 from ....gui.propwidget import PropertyWidget, WVT
+from ....utils.logging import logger
 
 
 class ObjectTypeBase:
@@ -449,6 +454,24 @@ class PolygonType(PolygonTypeBase):
     name = "Polygon"
     pids = [PID.C, PID.OP, PID.M0, PID.M1]
 
+    def __init__(self, settings, mtlManager=None):
+        super().__init__(settings, mtlManager)
+        self._texturePaths = {}
+
+    def texturePath(self, feat):
+        path = feat.prop(PID.M0)
+        if not isinstance(path, str) or not path.strip():
+            return None
+
+        # Validate once per build, rather than once per triangle/feature. An
+        # unreadable image otherwise becomes an empty data URI and a black mesh.
+        if path not in self._texturePaths:
+            readable = os.path.isfile(path) and QImageReader(path).canRead()
+            self._texturePaths[path] = path if readable else None
+            if not readable:
+                logger.warning(f"Cannot read polygon texture '{path}'; using the QGIS fill color.")
+        return self._texturePaths[path]
+
     def setupWidgets(self, ppage):
         ppage.setupWidgets(mtlItems=[
             {"name": "Texture Image", "type": PropertyWidget.FILEPATH, 
@@ -458,8 +481,8 @@ class PolygonType(PolygonTypeBase):
         ])
 
     def material(self, feat):
-        texture_path = feat.prop(PID.M0)
-        if texture_path and texture_path.strip():
+        texture_path = self.texturePath(feat)
+        if texture_path:
             return {"idx": self.mtlManager.getImageFileIndex(texture_path, feat.prop(PID.OP), doubleSide=True, shading=False)}
         return {"idx": self.mtlManager.getMeshIndex(color=feat.prop(PID.C), opacity=feat.prop(PID.OP), flat=True, doubleSide=True)}
 
@@ -467,8 +490,8 @@ class PolygonType(PolygonTypeBase):
         g = geom.toDict(flat=True)
         
         # Add UV mapping flag for texture application
-        texture_path = feat.prop(PID.M0)
-        if texture_path and texture_path.strip():
+        texture_path = self.texturePath(feat)
+        if texture_path:
             g["autoUV"] = True
             g["reverseUV"] = feat.prop(PID.M1) or False
         
