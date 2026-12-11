@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 import os
 from types import SimpleNamespace
-from qgis.PyQt.QtCore import Qt, QDir, QEvent, QObject, QSettings, pyqtSignal, pyqtSlot
+from qgis.PyQt.QtCore import Qt, QEvent, QObject, QSettings, pyqtSignal, pyqtSlot
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (QAction, QActionGroup, QComboBox, QDialog,
     QDialogButtonBox, QFileDialog, QMainWindow, QMessageBox, QProgressBar)
@@ -23,6 +23,8 @@ from ..utils.logging import logger
 
 class Q3DWindow(QMainWindow):
     """QGIS scene controls connected to a live browser viewer."""
+
+    sessionEnded = pyqtSignal()
 
     def __init__(self, qgisIface, settings, launchBrowser=True):
         # Keep the external-viewer controls as an independent top-level window,
@@ -86,8 +88,6 @@ class Q3DWindow(QMainWindow):
         openViewer = action(file, 'Open viewer in browser', lambda: self.webView.startPreview())
         refresh = action(file, 'Refresh scene', self.reloadPage)
         file.addSeparator()
-        action(file, 'Load scene settings…', lambda: self.loadSettings())
-        action(file, 'Save scene settings…', lambda: self.saveSettings())
         action(file, 'Clear scene settings', self.clearSettings)
         file.addSeparator()
         action(file, 'Export web scene (ZIP)…', self.exportWebScene)
@@ -173,11 +173,11 @@ class Q3DWindow(QMainWindow):
                 dialog.close()
             self.ui.treeView.teardown()
             self.webView.teardown()
+            self.sessionEnded.emit()
             self.close()
             self.deleteLater()
 
     def _saveWindowState(self):
-        self.settings.saveSettings()
         QSettings().setValue('/Styx3D/windowGeometry', self.saveGeometry())
 
     def closeEvent(self, event):
@@ -305,6 +305,7 @@ class Q3DWindow(QMainWindow):
         orig_layer = self.settings.getLayer(layer.layerId).clone()
 
         self.settings.setLayer(layer)
+        self.sceneSettingsChanged()
 
         item = self.ui.treeView.itemFromLayerId(layer.layerId)
         if not item:
@@ -331,47 +332,9 @@ class Q3DWindow(QMainWindow):
         return properties
 
 
-    def loadSettings(self, filename=None):
-        # open file dialog if filename is not specified
-        if not filename:
-            directory = self.lastDir or QgsProject.instance().homePath() or QDir.homePath()
-            filterString = "Scene settings (*.gdvsettings *.qto3settings);;All files (*.*)"
-            filename, _ = QFileDialog.getOpenFileName(self, "Load Scene Settings", directory, filterString)
-            if not filename:
-                return
-
-        self.lastDir = os.path.dirname(filename)
-
-        self.ui.treeView.uncheckAll()       # hide all 3D objects from the scene
-        self.ui.treeView.clearLayers()
-
-        self.settings.initialize(mapSettings=self.qgisIface.mapCanvas().mapSettings(),
-                                 isPreview=True,
-                                 requiresJsonSerializable=True)
-        self.settings.loadSettingsFromFile(filename)
-        self.initializeLayerProperties()
-
-        self.ui.treeView.addLayers(self.settings.layers())
-
-        self.controller.taskManager.addReloadPageTask()
-
-
-    def saveSettings(self, filename=None):
-        # open file dialog if filename is not specified
-        if not filename:
-            directory = self.lastDir or QgsProject.instance().homePath() or QDir.homePath()
-            filename, _ = QFileDialog.getSaveFileName(self, "Save Scene Settings", directory, "Settings files (*.gdvsettings)")
-            if not filename:
-                return
-
-            # append .gdvsettings extension if filename doesn't have
-            if os.path.splitext(filename)[1].lower() != ".gdvsettings":
-                filename += ".gdvsettings"
-
-        self.settings.saveSettings(filename)
-
-        self.lastDir = os.path.dirname(filename)
-
+    def sceneSettingsChanged(self):
+        """Keep project settings current and enable QGIS's unsaved-changes prompt."""
+        self.settings.saveToProject()
 
     def clearSettings(self):
         if QMessageBox.question(self, PLUGIN_NAME, "Are you sure you want to clear scene settings?") != QMessageBox.StandardButton.Yes:
@@ -390,6 +353,7 @@ class Q3DWindow(QMainWindow):
 
         self.ui.treeView.addLayers(self.settings.layers())
 
+        self.sceneSettingsChanged()
         self.controller.taskManager.addReloadPageTask()
 
 
@@ -419,6 +383,7 @@ class Q3DWindow(QMainWindow):
                 sp.pop(w, 0)
 
             if sp == properties:
+                self.sceneSettingsChanged()
                 self.runScript("changeLight('{}')".format("point" if isPoint else "directional"))
                 return
 
@@ -426,6 +391,7 @@ class Q3DWindow(QMainWindow):
         reload = bool(sp.get(w) != properties.get(w))
 
         self.settings.setSceneProperties(properties)
+        self.sceneSettingsChanged()
         if reload:
             self.controller.taskManager.addReloadPageTask()
         else:
@@ -438,6 +404,7 @@ class Q3DWindow(QMainWindow):
         layer.properties = self.getDefaultProperties(layer)
 
         self.settings.addLayer(layer)
+        self.sceneSettingsChanged()
         self.controller.taskManager.addBuildLayerTask(layer)
 
         item = self.ui.treeView.addLayer(layer)
@@ -462,6 +429,7 @@ class Q3DWindow(QMainWindow):
         is_ortho = bool(action == self.ui.actionOrthographic)
 
         self.settings.setCamera(is_ortho)
+        self.sceneSettingsChanged()
         self.runScript(f"switchCamera({js_bool(is_ortho)})")
 
 
@@ -471,12 +439,14 @@ class Q3DWindow(QMainWindow):
         else:
             name = "Map"
         self.settings.setControls(name)
+        self.sceneSettingsChanged()
 
         self.controller.taskManager.addReloadPageTask()
 
 
     def navStateChanged(self, enabled):
         self.settings.setNavigationEnabled(enabled)
+        self.sceneSettingsChanged()
         self.runScript(f"setNavigationEnabled({js_bool(enabled)})")
 
 
@@ -495,6 +465,7 @@ class Q3DWindow(QMainWindow):
 
     def updateWidgetProperties(self, name, properties):
         self.settings.setWidgetProperties(name, properties)
+        self.sceneSettingsChanged()
         self.controller.updateWidget(name, properties)
 
 

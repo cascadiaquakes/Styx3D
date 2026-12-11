@@ -6,7 +6,6 @@
 from copy import deepcopy
 from dataclasses import dataclass
 import json
-import os
 
 from qgis.PyQt.QtCore import QSettings, QSize
 from qgis.core import QgsMapSettings, QgsPoint, QgsPointXY, QgsProject
@@ -18,7 +17,7 @@ from .build.dem.demprovider import FlatDEMProvider, GDALDEMProvider     # QGISRa
 from ..conf import DEF_SETS
 from ..utils.basic import createUid, parseFloat
 from ..utils.logging import logger
-from ..utils.qgis import getLayersInProject, layerTypeFromMapLayer, settingsFilePath
+from ..utils.qgis import getLayersInProject, layerTypeFromMapLayer
 
 
 class BuildOptions:
@@ -77,14 +76,14 @@ class Layer:
     def toDict(self):
         return {"layerId": self.layerId,
                 "name": self.name,
-                "geomType": self.type,      # TODO: rename geomType to type (low priority)
+                "type": self.type,
                 "properties": self.properties,
                 "visible": self.visible}
 
     @classmethod
     def fromDict(cls, obj):
         id = obj["layerId"]
-        t = obj["geomType"]
+        t = obj["type"]
 
         lyr = Layer(id, obj["name"], t, obj["properties"], obj["visible"])
         lyr.mapLayer = QgsProject.instance().mapLayer(id)
@@ -112,7 +111,6 @@ class ExportSettings:
     CONTROLS = "CTRL"
     LAYERS = "LAYERS"
     WIDGETS = "WIDGETS"
-    DECOR = "DECOR"   # obsolete since version 2.6
 
     WIDGET_LIST = ["Navi", "NorthArrow"]
 
@@ -175,61 +173,40 @@ class ExportSettings:
         self.isPreview = isPreview
         self.requiresJsonSerializable = requiresJsonSerializable
 
-    def loadSettings(self, settings):
-        self.data = {k: v for k, v in settings.items() if k not in ("KEYFRAMES", "OPT", "DECOR", "Template")}
-        self._baseExtent = None
-        self._mapTo3d = None
-        self._updated = True
-
-        self.updateLayers()
-
-    def loadSettingsFromFile(self, filepath=None):
-        """load settings from a JSON file"""
-        self.data = {}
-        if not filepath:
-            filepath = settingsFilePath()   # get settings file path for current project
-            if not os.path.exists(filepath):
-                self.updateLayers()
-                return False
-
-        try:
-            with open(filepath, "r", encoding="utf-8") as f:
-                settings = json.load(f)
-        except Exception as e:
-            logger.error("Failed to load scene settings from file. Error: " + str(e))
-            self.updateLayers()
-            return False
-
-        logger.info("Scene settings loaded from file:" + filepath)
-
-        # transform layer dict to Layer object
-        settings[ExportSettings.LAYERS] = [Layer.fromDict(lyr) for lyr in settings.get(ExportSettings.LAYERS, [])]
-
-        self.loadSettings(settings)
-        return True
-
-    def saveSettings(self, filepath=None):
-        """save settings to a JSON file"""
-        if not filepath:
-            filepath = settingsFilePath()
-            if not filepath:
-                return False
-
-        self.set("Format", "Styx3D")
-        self.set("SchemaVersion", 1)
-
+    def saveToProject(self):
+        """Store scene settings in the project; QGIS writes them on Save Project."""
         def default(obj):
             if isinstance(obj, Layer):
                 return obj.toDict()
             raise TypeError(repr(obj) + " is not JSON serializable")
 
-        try:
-            with open(filepath, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=2, default=default, sort_keys=True)
-            return True
-        except Exception as e:
-            logger.warning("Failed to save scene settings: " + str(e))
+        data = dict(self.data, Format="Styx3D", SchemaVersion=1)
+        text = json.dumps(data, ensure_ascii=False, default=default, sort_keys=True)
+        project = QgsProject.instance()
+        previous, _ = project.readEntry("Styx3D", "settings")
+        if previous != text:
+            return project.writeEntry("Styx3D", "settings", text)
+        return True
+
+    def loadFromProject(self):
+        """Read only the embedded Styx3D schema; no external settings imports."""
+        text, found = QgsProject.instance().readEntry("Styx3D", "settings")
+        self.clear()
+        if not found:
+            self.updateLayers()
             return False
+        try:
+            data = json.loads(text)
+            if data.get("Format") != "Styx3D" or data.get("SchemaVersion") != 1:
+                raise ValueError("Unsupported Styx3D settings format")
+            data[self.LAYERS] = [Layer.fromDict(layer) for layer in data.get(self.LAYERS, [])]
+            self.data = data
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            logger.error(f"Failed to load project scene settings: {error}")
+            self.updateLayers()
+            return False
+        self.updateLayers()
+        return True
 
     def setMapSettings(self, settings):
         """settings: QgsMapSettings"""
@@ -399,13 +376,8 @@ class ExportSettings:
                     layer.visible = False
                 layers.append(layer)
 
-        # Flat plane
-        layer = self.getLayer("FLAT")        # for backward compatibility. id "FLAT" is obsolete since 2.7
-        if layer:
-            layer.layerId = "fp:" + createUid()
-            layers.append(layer)
-
-        elif len(self.layers()):
+        # Additional flat planes
+        if len(self.layers()):
             layers += [lyr for lyr in self.layers() if lyr.layerId.startswith("fp:")]
 
         else:
@@ -483,20 +455,12 @@ class ExportSettings:
     # widgets
     def widgetProperties(self, name):
         """name: widget name. Navi, NorthArrow or Label."""
-        widgets = self.data.get(ExportSettings.WIDGETS, self.data.get(ExportSettings.DECOR, {}))
-
-        if name == "Label":
-            p = widgets.get("Label")
-            if p:
-                return p
-            # for backward compatibility
-            return {"Header": widgets.get("HeaderLabel", ""),
-                    "Footer": widgets.get("FooterLabel", "")}
+        widgets = self.data.get(ExportSettings.WIDGETS, {})
 
         return widgets.get(name, {})
 
     def setWidgetProperties(self, name, properties):
-        widgets = self.data.get(ExportSettings.WIDGETS, self.data.get(ExportSettings.DECOR, {}))
+        widgets = self.data.get(ExportSettings.WIDGETS, {})
         widgets[name] = properties
         self.set(ExportSettings.WIDGETS, widgets)
 
@@ -521,9 +485,6 @@ class ExportSettings:
         p = self.widgetProperties("Label")
         p["Footer"] = str(text)
         self.setWidgetProperties("Label", p)
-
-
-    # for backward compatibility with < 2.7
 
 
 def calculateGridSegments(extent, sizeLevel, roughness=0):

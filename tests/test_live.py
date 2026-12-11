@@ -7,7 +7,6 @@ from unittest.mock import patch
 from live_fixture import Fixture, QgsApplication, QgsProject
 from Styx3D.core.build.builder import ThreeJSBuilder
 from Styx3D.core.exportsettings import ExportSettings
-from Styx3D.utils.qgis import settingsFilePath
 
 app = QgsApplication([], False)
 app.initQgis()
@@ -38,18 +37,116 @@ class LiveViewerTest(unittest.TestCase):
         self.assertEqual(len(geometry['indices']), 6)
         self.assertTrue(any(d['type'] == 'layer' and d['properties']['type'] == 'dem' for d in data))
 
-    def test_settings_are_isolated_and_round_trip(self):
+    def test_project_settings_round_trip_without_sidecars(self):
+        from qgis.PyQt.QtXml import QDomDocument
         f = self.fixture
-        QgsProject.instance().setFileName(str(f.path / 'project.qgz'))
-        self.assertTrue(settingsFilePath().endswith('.qgz.gdvsettings'))
-        upstream = f.path / 'project.qgz.qto3settings'
-        upstream.write_text('upstream settings must be untouched')
-        self.assertTrue(f.settings.saveSettings())
+        project = QgsProject.instance()
+        path = f.path / 'project.qgz'
+        project.setFileName(str(path))
+        f.settings.setControls('Orbit')
+        f.settings.setCamera(True)
+        f.settings.setWidgetProperties('NorthArrow', {'visible': True, 'color': 0xabcdef})
+        f.settings.setSceneProperties({'lineEdit_zFactor': '2.5'})
+        f.settings.getLayer(f.quakes.id()).visible = False
+        f.settings.setCameraPose({'x': 1, 'y': 2, 'z': 3}, {'x': 4, 'y': 5, 'z': 6})
+        expected = f.settings.getLayer(f.section.id()).toDict()
+        section_id, quake_id = f.section.id(), f.quakes.id()
+        self.assertTrue(f.settings.saveToProject())
+        self.assertTrue(project.isDirty())
+        self.assertTrue(project.write())
+        self.assertFalse(project.isDirty())
+        self.assertTrue(f.settings.saveToProject())
+        self.assertFalse(project.isDirty(), 'Unchanged settings must not dirty the project')
+        with zipfile.ZipFile(path) as archive:
+            document = QDomDocument()
+            document.setContent(archive.read('project.qgs').decode())
+            payload = document.elementsByTagName('Styx3D').at(0).toElement()
+            data = json.loads(payload.firstChildElement('settings').text())
+            self.assertEqual(data['Format'], 'Styx3D')
+            self.assertEqual(data['SchemaVersion'], 1)
+            self.assertIn(expected, data['LAYERS'])
+        self.assertEqual(sorted(p.name for p in f.path.glob('project*')), ['project.qgz'])
+        f.window.shutdown()
+        self.assertTrue(project.read(str(path)))
         saved = ExportSettings()
-        self.assertTrue(saved.loadSettingsFromFile())
-        self.assertEqual(saved.get('Format'), 'Styx3D')
-        self.assertEqual(saved.getLayer(f.section.id()).properties['mtlWidget0'], f.settings.getLayer(f.section.id()).properties['mtlWidget0'])
-        self.assertEqual(upstream.read_text(), 'upstream settings must be untouched')
+        self.assertTrue(saved.loadFromProject())
+        self.assertEqual(saved.getLayer(section_id).toDict(), expected)
+        self.assertFalse(saved.getLayer(quake_id).visible)
+        self.assertTrue(saved.isOrthoCamera())
+        self.assertEqual(saved.controls(), 'Orbit')
+        self.assertEqual(saved.sceneProperties()['lineEdit_zFactor'], '2.5')
+        self.assertEqual(saved.widgetProperties('NorthArrow')['color'], 0xabcdef)
+        self.assertEqual(saved.get('POSE'), f.settings.get('POSE'))
+
+    def test_project_save_captures_live_settings_and_save_as(self):
+        from Styx3D import classFactory
+        from Styx3D.gui.webview.webbrowserproxy import Q3DWebBrowserProxy
+        from qgis.PyQt.QtCore import QCoreApplication, QEvent
+        f = self.fixture
+        f.window.shutdown()
+        plugin = classFactory(f.iface)
+        plugin.initGui()
+        project = QgsProject.instance()
+        try:
+            with patch.object(Q3DWebBrowserProxy, 'startPreview'):
+                plugin.openViewer()
+                settings = plugin.settings
+                # Settings are read live at save time, including changes made
+                # while the browser and control window remain open.
+                settings.setControls('Orbit')
+                first = f.path / 'first.qgz'
+                self.assertTrue(project.write(str(first)))
+                self.assertEqual(json.loads(project.readEntry('Styx3D', 'settings')[0])['CTRL']['name'], 'Orbit')
+                self.assertFalse(project.isDirty())
+                second = f.path / 'second.qgz'
+                self.assertTrue(project.write(str(second)))
+                plugin.window.shutdown()
+                plugin.openViewer()
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+                self.assertIsNotNone(plugin.window, 'Deleting the old window must not clear its replacement')
+                self.assertIs(plugin.settings, settings, 'Save As must preserve the current scene')
+                self.assertEqual(plugin.settings.controls(), 'Orbit')
+                # End the viewer, then save again: settings still belong to the project.
+                plugin.window.shutdown()
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+                self.assertTrue(project.write())
+                project.clear()
+                self.assertIsNone(plugin.settings)
+                self.assertFalse(project.readEntry('Styx3D', 'settings')[1])
+                plugin.openViewer()
+                self.assertIsNot(plugin.settings, settings)
+                self.assertNotEqual(plugin.settings.get('CTRL'), {'name': 'Orbit'})
+                self.assertTrue(project.read(str(second)))
+                self.assertIsNone(plugin.settings)
+                plugin.openViewer()
+                self.assertEqual(plugin.settings.controls(), 'Orbit')
+                self.assertEqual(sorted(p.suffix for p in f.path.glob('first*')), ['.qgz'])
+        finally:
+            plugin.unload()
+
+    def test_scene_edits_dirty_project_and_file_menus_are_removed(self):
+        f = self.fixture
+        project = QgsProject.instance()
+        project.setDirty(False)
+        f.window.navStateChanged(False)
+        self.assertTrue(project.isDirty())
+        self.assertFalse(json.loads(project.readEntry('Styx3D', 'settings')[0])['WIDGETS']['Navi']['enabled'])
+        from qgis.PyQt.QtWidgets import QAction
+        labels = [a.text() for a in f.window.findChildren(QAction)]
+        self.assertFalse(any('Load scene settings' in label or 'Save scene settings' in label for label in labels))
+
+    def test_missing_or_invalid_embedded_settings_use_defaults(self):
+        settings = ExportSettings()
+        self.assertFalse(settings.loadFromProject())
+        self.assertTrue(settings.layers())
+        for text in ('{bad json', '[]', '{"Format":"Other","SchemaVersion":1}',
+                     '{"Format":"Styx3D","SchemaVersion":999}',
+                     '{"Format":"Styx3D","SchemaVersion":1,"LAYERS":[{}]}'):
+            with self.subTest(text=text):
+                QgsProject.instance().writeEntry('Styx3D', 'settings', text)
+                self.assertFalse(settings.loadFromProject())
+                self.assertTrue(settings.layers())
+                self.assertIsNone(settings.get('CTRL'))
 
     def test_polygon_without_readable_texture_uses_qgis_fill(self):
         from qgis.core import QgsFillSymbol

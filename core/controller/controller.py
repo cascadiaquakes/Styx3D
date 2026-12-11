@@ -50,9 +50,8 @@ class Q3DController(QObject):
 
         # settings
         if settings is None:
-            defaultSettings = {}
             settings = ExportSettings()
-            settings.loadSettings(defaultSettings)
+            settings.updateLayers()
 
             err_msg = settings.checkValidity()
             if err_msg:

@@ -2,6 +2,10 @@
 
 ## Styx3D 0.1.4
 
+- Embed scene settings in the QGIS project and save them with Save Project.
+  Remove sidecar settings files, import/export dialogs and upstream settings
+  compatibility.
+
 - Closing the layer/scene control window now hides it without disconnecting
   the browser or stopping scene updates. Reopen it from the browser or QGIS.
 - Add **End viewer session** for explicit shutdown, preserving cleanup when the

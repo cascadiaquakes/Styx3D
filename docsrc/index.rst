@@ -212,26 +212,23 @@ convert coordinate units or vertical datums.
 
 .. _settings:
 
-Save and load scene settings
-----------------------------
+Save scene settings with the project
+------------------------------------
 
-The QGIS project stores the project and its data sources. Styx3D stores its
-scene configuration separately, including enabled layers and their properties.
-For a saved project, the default file is the project filename followed by
-``.gdvsettings``; for example, ``sections.qgz.gdvsettings``. The control window
-attempts to save these settings when it closes and loads them on a later launch.
+Styx3D stores its scene configuration inside the QGIS project, including enabled
+layers, layer properties, camera settings and display options. Use QGIS's normal
+**Save Project** action to retain the scene in the ``.qgz`` or ``.qgs`` file.
+The settings are restored when you open that project and launch Styx3D again.
+Saving works while the browser viewer is open, after hiding the controls, or
+after ending the viewer session. **Save Project As** retains the current scene.
 
-Use **Viewer → Save scene settings…** to save explicitly or choose a separate
-settings file. **Viewer → Load scene settings…** loads one. For an unsaved QGIS
-project, save the project or explicitly save a settings file to retain the scene.
-Settings reference existing layers and image paths; they do not bundle the data.
+Scene changes mark the project as modified. For a new project, save the project
+to retain the configuration. Settings reference existing layers and texture
+image paths; they do not bundle the source data or images. Styx3D does not
+create or load settings sidecar files.
 
-**Viewer → Clear scene settings** resets the scene configuration. Save a copy
-first if you want to return to the previous setup.
-
-The load dialog also accepts modern upstream Qgis2threejs ``.qto3settings`` files.
-Unsupported upstream options are not part of Styx3D's workflow. Styx3D saves its
-own ``.gdvsettings`` file rather than overwriting upstream settings.
+**Viewer → Clear scene settings** resets the scene configuration. Save a copy of
+the QGIS project first if you want to return to the previous setup.
 
 .. _exports:
 

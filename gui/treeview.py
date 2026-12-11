@@ -197,6 +197,7 @@ class Q3DTreeView(QTreeView):
             if layer:
                 mtlId = self.model().data(current, Qt.ItemDataRole.UserRole + 1)  # set with item.setData()
                 layer.properties["mtlId"] = mtlId
+                self.wnd.sceneSettingsChanged()
 
                 layer = layer.clone()
                 self.controller.taskManager.addBuildLayerTask(layer, BuildDEMOptions(onlyMaterial=True))
@@ -233,6 +234,7 @@ class Q3DTreeView(QTreeView):
         item.setFont(font)
 
         self.updateLayerMaterials(item, layer)
+        self.wnd.sceneSettingsChanged()
 
 
     def indexDepth(self, idx):
@@ -288,6 +290,7 @@ class Q3DTreeView(QTreeView):
         if layer:
             self.controller.hideLayer(layer)
             settings.removeLayer(layer.layerId)
+            self.wnd.sceneSettingsChanged()
 
         # remove layer from tree view
         self.removeLayer(layer.layerId)

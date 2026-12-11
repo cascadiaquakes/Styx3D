@@ -4,7 +4,6 @@
 *.aux.xml
 *.db
 *.qgs~
-*.qgs.qto3settings
 *.log
 *.zip
 *.map
@@ -24,9 +23,6 @@ web/src/schema/
 web/src/types/
 tests/cache/
 tests/output/
-
-*.gdvsettings
-!tests/**/*.gdvsettings
 
 .DS_Store
 __pycache__/

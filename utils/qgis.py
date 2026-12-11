@@ -104,15 +104,6 @@ def layerTypeFromMapLayer(mapLayer):
     return None
 
 
-def settingsFilePath():
-    """Return the export settings file path associated with the current project.
-
-    Returns empty string if the project has not been saved yet.
-    """
-    proj_path = QgsProject.instance().fileName()
-    return proj_path + ".gdvsettings" if proj_path else ""
-
-
 def selectColor(parent=None):
     dlg = QDialog(parent)
     dlg.setWindowTitle("Select a color")
