@@ -97,10 +97,9 @@ class Fixture:
         self.window.controller.builder.taskFailed.connect(lambda name, error: self.failures.append((name, error)))
 
     def close(self):
-        # QApplication.quit() may already have closed/deleted a shown top-level
-        # control window, including its controller and worker thread.
+        # Closing controls only hides them; explicitly release test resources.
         if not sip.isdeleted(self.window):
-            self.window.close()
+            self.window.shutdown()
         QgsApplication.processEvents()
         self.iface.main.close()
         QgsProject.instance().clear()

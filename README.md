@@ -18,7 +18,9 @@ divergence may occur.
 Requires QGIS 4 with Python/Qt6 and a browser supporting WebGL2. Open
 **Web → Styx3D** in QGIS. Use the QGIS control window to choose layers and
 configure their properties; the linked 3D scene opens in your default browser.
-Keep QGIS and the control window open while using the live viewer.
+Keep QGIS open while using the live viewer. Closing the control window hides
+it without disconnecting the browser; use **Layers & scene settings (QGIS)**
+to reopen it. **Viewer → End viewer session** stops the live session.
 
 For geological cross-sections, use a projected project CRS and polygons with
 Z values. Polygon material settings provide **Texture Image** and

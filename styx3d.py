@@ -30,7 +30,7 @@ class Styx3D:
     def unload(self):
         QgsProject.instance().cleared.disconnect(self.projectCleared)
         if self.window:
-            self.window.close()
+            self.window.shutdown()
         self.iface.removeWebToolBarIcon(self.action)
         self.iface.removePluginWebMenu(PLUGIN_NAME, self.action)
         self.action.deleteLater()
@@ -38,7 +38,8 @@ class Styx3D:
     def openViewer(self):
         if self.window:
             self.window.showControls()
-            self.window.webView.startPreview()
+            if self.window.webView.socketServer.sock is None:
+                self.window.webView.startPreview()
             return
         path = QgsProject.instance().fileName()
         if self.settings is None or path != self.projectPath:
@@ -61,6 +62,6 @@ class Styx3D:
 
     def projectCleared(self):
         if self.window:
-            self.window.close()
+            self.window.shutdown()
         self.settings = None
         self.projectPath = None

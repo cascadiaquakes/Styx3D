@@ -35,8 +35,13 @@ There are two windows to work with: QGIS holds the data and layer/scene
 settings; the browser displays the 3D view. The browser's **Layers & scene
 settings (QGIS)** button brings the control window forward.
 
-Keep QGIS and the Styx3D control window open while using the live viewer.
-Closing the browser does not close the controls. To reopen or reconnect it,
+Keep QGIS open while using the live viewer. Closing the Styx3D control window
+hides it; the browser stays connected. Use **Layers & scene settings (QGIS)**
+in the browser or **Web → Styx3D** in QGIS to show the controls again.
+**Viewer → End viewer session** stops the connection and releases the scene
+builder. Unloading the plugin or closing the QGIS project also ends the session.
+
+Closing the browser does not end the QGIS session. To reopen or reconnect it,
 choose **Viewer → Open viewer in browser**. **Viewer → Refresh scene** rebuilds
 the view using the current QGIS map canvas settings and extent.
 
@@ -304,7 +309,7 @@ review the planar-section assumptions in :ref:`cross-sections`.
 Viewer is disconnected or out of date
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Keep the QGIS project and control window open. Choose
+Keep the QGIS project open; the control window can be hidden. Choose
 **Viewer → Open viewer in browser** to reconnect, or **Viewer → Refresh scene**
 to rebuild after changes in QGIS. Use **Layers & scene settings (QGIS)** in the
 browser to find a control window hidden behind other windows.

@@ -28,6 +28,8 @@ python3 scripts/package.py
 Use your QGIS Python executable in place of `python3` for the integration tests.
 `QGIS_PYTHON` may be an executable wrapper that sets QGIS's library, plugin and
 Python paths. `CHROMIUM_PATH` optionally selects a local Chromium executable.
+Use `STYX3D_BROWSER=firefox npm run test:browser` to run the same tests with
+Playwright Firefox after `npx playwright install firefox`.
 The browser tests use Metal on macOS and SwiftShader on Linux. Test output and
 screenshots go to `tests/output/` and are not committed.
 

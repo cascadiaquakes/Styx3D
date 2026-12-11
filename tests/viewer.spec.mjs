@@ -123,9 +123,15 @@ test('terrain, cross-section texture, earthquakes, refresh and reconnect', async
   await expect.poll(sectionUV).toEqual([]);
   command('show');
   await expect.poll(sectionUV).toEqual(result.uv);
+  command('closeControls');
+  await expect.poll(() => JSON.parse(readFileSync(controls, 'utf8')).visible).toBe(false);
+  expect(JSON.parse(readFileSync(controls, 'utf8')).listening).toBe(true);
   command('reverse');
   const reversed = result.uv.map((n, i) => i % 2 ? n : 1 - n);
   await expect.poll(sectionUV).toEqual(reversed);
+  await expect(page).not.toHaveTitle(/DISCONNECTED/);
+  await page.getByRole('button', { name: 'Layers & scene settings (QGIS)' }).click();
+  await expect.poll(() => JSON.parse(readFileSync(controls, 'utf8')).visible).toBe(true);
   // Exercise picking/camera controls and layer visibility through the actual renderer.
   await page.evaluate(() => {
     const layer = Object.values(app.scene.mapLayers).find(l => l.properties.name === 'Earthquakes');

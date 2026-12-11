@@ -104,6 +104,33 @@ class LiveViewerTest(unittest.TestCase):
         self.assertTrue(fresh.getLayer(f.section.id()).visible)
         self.assertFalse(fresh.getLayer(f.quakes.id()).visible)
 
+    def test_closing_controls_keeps_the_session_alive(self):
+        from qgis.PyQt.QtCore import QCoreApplication, QEvent
+        f = self.fixture
+        server = f.window.webView.socketServer
+        f.window.showControls()
+        f.window.close()
+        visible = f.window.isVisible()
+        listening = server.server.isListening()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        self.assertFalse(visible)
+        self.assertTrue(listening, 'Closing controls must not disconnect the browser')
+        self.assertTrue(f.window.controller.enabled)
+        self.assertTrue(f.window.controller.thread.isRunning())
+        f.window.showControls()
+        self.assertTrue(f.window.isVisible())
+
+    def test_end_session_releases_the_server_and_worker(self):
+        from qgis.PyQt.QtWidgets import QAction
+        f = self.fixture
+        server = f.window.webView.socketServer
+        worker = f.window.controller.thread
+        end = next(a for a in f.window.findChildren(QAction) if a.text() == 'End viewer session')
+        end.trigger()
+        self.assertFalse(server.server.isListening())
+        self.assertFalse(worker.isRunning())
+        f.window.shutdown()  # Repeated cleanup is harmless before deferred deletion.
+
     def test_local_usage_guide_and_property_help(self):
         from qgis.PyQt.QtWidgets import QAction
         from Styx3D.utils.gui import openHelp
@@ -137,6 +164,9 @@ class LiveViewerTest(unittest.TestCase):
             self.assertTrue(plugin.settings.getLayer(self.fixture.section.id()).properties)
             server = plugin.window.webView.socketServer
             self.assertNotEqual(server.port(), self.fixture.window.webView.socketServer.port())
+            plugin.window.close()
+            self.assertFalse(plugin.window.isVisible())
+            self.assertTrue(server.server.isListening())
             plugin.unload()
             self.assertFalse(server.server.isListening())
         self.assertEqual(self.fixture.iface.actions, [])

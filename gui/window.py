@@ -28,7 +28,9 @@ class Q3DWindow(QMainWindow):
         # Keep the external-viewer controls as an independent top-level window,
         # as upstream does, rather than a transient child of the main QGIS window.
         super().__init__(parent=None)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        # This is an auxiliary control window; its close button hides it.
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+        self._shuttingDown = False
         self.setWindowTitle(PLUGIN_NAME)
         self.setWindowIcon(pluginIcon())
         self.resize(430, 600)
@@ -89,7 +91,7 @@ class Q3DWindow(QMainWindow):
         action(file, 'Clear scene settings', self.clearSettings)
         file.addSeparator()
         action(file, 'Export web scene (ZIP)…', self.exportWebScene)
-        action(file, 'Close', self.close)
+        action(file, 'End viewer session', self.shutdown)
         scene = self.menuBar().addMenu('Scene')
         sceneSettings = action(scene, 'Scene settings…', self.showScenePropertiesDialog)
         self.ui.actionAddPlane = action(scene, 'Add flat plane', self.addPlane)
@@ -152,7 +154,11 @@ class Q3DWindow(QMainWindow):
             if layer.visible and not layer.properties:
                 layer.properties = self.getDefaultProperties(layer)
 
-    def closeEvent(self, event):
+    def shutdown(self):
+        """End the session even if Qt has already closed/hidden the controls."""
+        if self._shuttingDown:
+            return
+        self._shuttingDown = True
         self.controller.close()
         self.webView.stopPreview()
         for conn in self._conns:
@@ -160,14 +166,25 @@ class Q3DWindow(QMainWindow):
         self._conns.clear()
         self.controller.teardownConnections()
         try:
-            self.settings.saveSettings()
-            QSettings().setValue('/Styx3D/windowGeometry', self.saveGeometry())
+            self._saveWindowState()
         finally:
             self.controller.teardown()
-            for dlg in self.findChildren(QDialog):
-                dlg.close()
+            for dialog in self.findChildren(QDialog):
+                dialog.close()
             self.ui.treeView.teardown()
             self.webView.teardown()
+            self.close()
+            self.deleteLater()
+
+    def _saveWindowState(self):
+        self.settings.saveSettings()
+        QSettings().setValue('/Styx3D/windowGeometry', self.saveGeometry())
+
+    def closeEvent(self, event):
+        if not self._shuttingDown:
+            self._saveWindowState()
+            for dialog in self.findChildren(QDialog):
+                dialog.close()
         super().closeEvent(event)
 
     def onJSErrorWarning(self, isError, message, lineNumber, sourceID):

@@ -33,7 +33,13 @@ def handle_command():
     command = json.loads(command_file.read_text())
     command_file.unlink()
     window = fixture.window
-    if command['action'] == 'refresh':
+    if command['action'] == 'closeControls':
+        window.close()
+        Path(sys.argv[1]).with_suffix('.controls').write_text(json.dumps({
+            'visible': window.isVisible(),
+            'listening': window.webView.socketServer.server.isListening()
+        }))
+    elif command['action'] == 'refresh':
         window.reloadPage()
     elif command['action'] == 'hideAll':
         window.ui.treeView.uncheckAll()

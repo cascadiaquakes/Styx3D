@@ -6,9 +6,9 @@ description=Live 3D terrain, geological cross-sections and vector data
 about=Live browser viewer linked to QGIS, with terrain, geological cross-section textures and vector data.
     Derived from Qgis2threejs by Minoru Akagi. Styx3D focuses on a live external-browser workflow and standalone web, PNG and glTF/GLB exports.
     Requires QGIS 4 with Python/Qt6 and a separate browser supporting WebGL2. QGIS 3 is not supported. No additional Python packages, accounts or API keys are required.
-    The live viewer uses a local HTTP/WebSocket server bound to 127.0.0.1; keep QGIS and the control window open. Bundled JavaScript libraries work offline; remote terrain or image URLs require network access.
+    The live viewer uses a local HTTP/WebSocket server bound to 127.0.0.1; keep QGIS open. Closing the control window hides it without stopping the live viewer. Bundled JavaScript libraries work offline; remote terrain or image URLs require network access.
     Use a projected project CRS for geological cross-sections. Exported web scenes must be served over HTTP rather than opened as local files.
-version=0.1.3
+version=0.1.4
 author=Richard Styron; original plugin by Minoru Akagi
 email=richard.h.styron@gmail.com
 homepage=https://github.com/cascadiaquakes/Styx3D#readme
@@ -18,7 +18,8 @@ category=Web
 tags=3D,geology,cross-section,terrain,DEM
 icon=web/styx3d_icon_128.png
 license=GPL-3.0-or-later
-changelog=0.1.3 - Use the Styx3D SVG toolbar/menu icon and 128-pixel PNG listing/browser icon. Complete release metadata and validate package contents.
+changelog=0.1.4 - Keep the browser connected when controls close; add explicit End viewer session and Firefox regression coverage.
+    0.1.3 - Use the Styx3D SVG toolbar/menu icon and 128-pixel PNG listing/browser icon. Complete release metadata and validate package contents.
     0.1.2 - Rename the geological browser viewer to Styx3D; retain compatible scene settings and upstream attribution.
 server=False
 hasProcessingProvider=False

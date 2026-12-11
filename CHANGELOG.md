@@ -1,5 +1,13 @@
 # Changelog
 
+## Styx3D 0.1.4
+
+- Closing the layer/scene control window now hides it without disconnecting
+  the browser or stopping scene updates. Reopen it from the browser or QGIS.
+- Add **End viewer session** for explicit shutdown, preserving cleanup when the
+  plugin unloads or the QGIS project is closed.
+- Cover hiding, reopening, live updates and teardown in QGIS and Firefox tests.
+
 ## Styx3D 0.1.3
 
 - Add a bundled offline usage guide built with Sphinx, local dialog help links,
