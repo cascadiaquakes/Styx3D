@@ -1,5 +1,9 @@
 # Changelog
 
+## Styx3D 0.1.5
+
+- Mark the release as stable (`experimental=False`).
+
 ## Styx3D 0.1.4
 
 - Fix Firefox CI startup by matching the mounted home directory's ownership to
