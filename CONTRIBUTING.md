@@ -30,8 +30,16 @@ Use your QGIS Python executable in place of `python3` for the integration tests.
 Python paths. `CHROMIUM_PATH` optionally selects a local Chromium executable.
 Use `STYX3D_BROWSER=firefox npm run test:browser` to run the same tests with
 Playwright Firefox after `npx playwright install firefox`.
-The browser tests use Metal on macOS and SwiftShader on Linux. Test output and
-screenshots go to `tests/output/` and are not committed.
+The Chromium tests use Metal on macOS and SwiftShader on Linux. Linux Firefox
+CI uses Mesa software rendering and runs headed under Xvfb so WebGL2 has a display.
+After installing `xvfb`, `xauth`, `libgl1-mesa-dri`, `libglx-mesa0` and `libegl1`,
+run it locally with:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 STYX3D_BROWSER=firefox xvfb-run -a npm run test:browser -- --headed
+```
+
+Test output and screenshots go to `tests/output/` and are not committed.
 
 The Qt Designer `.ui` files and generated Python forms must stay synchronized.
 The `scripts/pyuic6*.bat` and `scripts/qt6-designer.bat` helpers target OSGeo4W on

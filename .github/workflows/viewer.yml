@@ -60,10 +60,16 @@ jobs:
         # Firefox requires the home directory to belong to the current user.
         run: chown "$(id -u):$(id -g)" "$HOME"
       - run: npx playwright install --with-deps chromium firefox
+      - name: Install software rendering for Firefox
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1
       - run: npm run test:browser
-      - run: npm run test:browser
+      - name: Test Firefox with a virtual display
+        run: xvfb-run -a npm run test:browser -- --headed
         env:
           STYX3D_BROWSER: firefox
+          LIBGL_ALWAYS_SOFTWARE: '1'
       - run: python3 scripts/package.py
       - uses: actions/upload-artifact@v4
         if: always()

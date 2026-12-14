@@ -4,6 +4,8 @@
 
 - Fix Firefox CI startup by matching the mounted home directory's ownership to
   the QGIS container user.
+- Run Linux Firefox CI with Xvfb and Mesa software rendering to support WebGL2
+  in containers without a GPU.
 
 - Add independent Raster maps with full-extent/view-clipping controls, fixed
   elevation or explicit DEM draping, and QGIS styling. Reference planes are
