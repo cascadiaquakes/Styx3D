@@ -5,8 +5,9 @@
 Styx3D is your pathway to the Underworld. Styx3D is a QGIS4 plugin designed to
 show subsurface imagery (geologic cross-sections, seismic lines, etc.) and 3D
 geologic data (such as faults, stratigraphic horizons, and earthquake
-hypocenters) in an interactive viewer along with 2D map data.
-
+hypocenters) in an interactive viewer along with 2D map data. This is
+particularly useful to create 3D vector geologic data (e.g., faults) from
+within QGIS using the sister plugins [CrossSectionDigitizer](https://github.com/cascadiaquakes/cross_section_digitizer) and [Contours2Mesh](https://github.com/cascadiaquakes/CFM-QGIS-contours2mesh), all developed by [CRESCENT](https://cascadiaquakes.org/).
 
 The plugin is derived from
 [Qgis2threejs](https://github.com/minorua/Qgis2threejs) by Minoru Akagi. Much
@@ -37,6 +38,13 @@ textures, settings, controls, exports and troubleshooting. It works offline.
 **Help → Viewer controls** opens the quick mouse/keyboard reference. Scene settings
 are stored inside the QGIS project and saved with **Save Project**. The viewer provides PNG
 exports; **Viewer → Export web scene (ZIP)…** creates a standalone web viewer.
+
+### Data Preparation
+
+A tutorial to prepare 3D cross-sections for display, and to make 3D fault
+surfaces, can be found here: [Making 3D fault geometries from cross-sections
+](https://cascadiaquakes.github.io/fault-geometry-building-tutorial/QGIS_plugin.html)
+
 
 ## Project information
 
