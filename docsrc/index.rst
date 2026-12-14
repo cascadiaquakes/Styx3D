@@ -50,7 +50,7 @@ the view using the current QGIS map canvas settings and extent.
 Terrain
 -------
 
-Styx3D treats single-band, GDAL-backed raster layers as elevation models.
+Styx3D treats non-paletted single-band, GDAL-backed raster layers as elevation models.
 The raster's cell values supply elevation; its map colors do not define height.
 Terrain stops at the raster's extent even when the scene is larger. Where the
 scene and raster overlap only partly, only the overlapping area is displayed.
