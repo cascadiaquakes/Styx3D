@@ -2,6 +2,9 @@
 
 ## Styx3D 0.1.4
 
+- Fix Firefox CI startup by matching the mounted home directory's ownership to
+  the QGIS container user.
+
 - Add independent Raster maps with full-extent/view-clipping controls, fixed
   elevation or explicit DEM draping, and QGIS styling. Reference planes are
   created only by an explicit Add flat plane action.
