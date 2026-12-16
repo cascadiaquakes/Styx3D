@@ -1,6 +1,6 @@
 # Styx3D
 
-![Styx3D Icon](./styx3d_full.png)
+![Styx3D Icon](./styx3d_charon.png)
 
 Styx3D is your pathway to the Underworld. Styx3D is a QGIS4 plugin designed to
 show subsurface imagery (geologic cross-sections, seismic lines, etc.) and 3D
